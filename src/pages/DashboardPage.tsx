@@ -1,0 +1,770 @@
+import { useEffect, useState } from 'react';
+import {
+  Archive,
+  BookOpen,
+  Briefcase,
+  Check,
+  Database,
+  ExternalLink,
+  FolderKanban,
+  Inbox,
+  LogOut,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  User,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  CapabilityEditorForm,
+  ExperienceEditorForm,
+  ProfileEditorForm,
+  ProjectEditorForm,
+  PublicationEditorForm,
+} from '../components/DashboardForms';
+import {
+  usePortfolio,
+  type ManagedCapability,
+  type ManagedExperience,
+  type ManagedProject,
+  type ManagedPublication,
+} from '../context/PortfolioContext';
+import { OWNER_ADMIN_EMAIL } from '../lib/firebase';
+
+type DashboardTab = 'profile' | 'projects' | 'publications' | 'about' | 'inbox';
+
+const TABS: Array<{ id: DashboardTab; label: string; icon: typeof User }> = [
+  { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'publications', label: 'Publications', icon: BookOpen },
+  { id: 'profile', label: 'Profile & Hero', icon: User },
+  { id: 'about', label: 'Skills & Timeline', icon: Briefcase },
+  { id: 'inbox', label: 'Inbox', icon: Inbox },
+];
+
+export function DashboardPage() {
+  const {
+    profile,
+    projects,
+    publications,
+    capabilities,
+    experience,
+    inquiries,
+    isSeeded,
+    authReady,
+    user,
+    isAdmin,
+    signIn,
+    signOut,
+    seedStarterContent,
+    saveProfile,
+    upsertProject,
+    deleteProject,
+    upsertPublication,
+    deletePublication,
+    upsertCapability,
+    deleteCapability,
+    upsertExperience,
+    deleteExperience,
+    loadInquiries,
+    updateInquiryStatus,
+    deleteInquiry,
+  } = usePortfolio();
+
+  const [activeTab, setActiveTab] = useState<DashboardTab>('projects');
+  const [authError, setAuthError] = useState('');
+  const [seeding, setSeeding] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [editingProject, setEditingProject] = useState<{ item: ManagedProject; isNew: boolean } | null>(null);
+  const [editingPub, setEditingPub] = useState<{ item: ManagedPublication; isNew: boolean } | null>(null);
+  const [editingCap, setEditingCap] = useState<{ item: ManagedCapability; isNew: boolean } | null>(null);
+  const [editingExp, setEditingExp] = useState<{ item: ManagedExperience; isNew: boolean } | null>(null);
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'new' | 'read' | 'archived'>('all');
+
+  useEffect(() => {
+    if (authReady && isAdmin && activeTab === 'inbox') {
+      loadInquiries().catch((err) => console.error(err));
+    }
+  }, [authReady, isAdmin, activeTab, loadInquiries]);
+
+  const handleSignIn = async () => {
+    setAuthError('');
+    try {
+      await signIn();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign-in was cancelled.');
+    }
+  };
+
+  const handleSeed = async () => {
+    setSeeding(true);
+    try {
+      await seedStarterContent();
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  // Auth loading state
+  if (!authReady) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-24">
+        <div className="h-40 rounded-2xl border border-hairline bg-surface animate-pulse" />
+      </div>
+    );
+  }
+
+  // Signed-out gate
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-20 md:py-28">
+        <div className="max-w-lg mx-auto p-8 md:p-10 rounded-2xl border border-hairline bg-surface space-y-6">
+          <div className="space-y-2">
+            <p className="text-[13px] font-medium text-ink-subtle">Owner Access</p>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
+              Portfolio Dashboard
+            </h1>
+            <p className="text-[15px] leading-[1.65] text-ink-muted">
+              Sign in with Google to add or edit Unity projects, school lab publications, hero
+              copy, and read incoming inquiries.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignIn}
+            className="w-full py-3 px-5 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover transition-colors cursor-pointer"
+          >
+            Sign in with Google
+          </button>
+
+          {authError && (
+            <p role="alert" className="text-[13px] text-[#b91c1c]">
+              {authError}
+            </p>
+          )}
+
+          <p className="text-[12px] text-ink-subtle pt-4 border-t border-hairline leading-relaxed">
+            Editing is restricted to the verified portfolio owner account ({OWNER_ADMIN_EMAIL}).
+            Public visitors can browse the live site without signing in.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Authenticated non-admin notice
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-20 md:py-28">
+        <div className="max-w-lg mx-auto p-8 md:p-10 rounded-2xl border border-hairline bg-surface space-y-5">
+          <h1 className="font-display text-2xl font-semibold text-ink">
+            Read-only account
+          </h1>
+          <p className="text-[15px] leading-[1.65] text-ink-muted">
+            You are signed in as <span className="font-medium text-ink">{user.email}</span>.
+            Only the verified owner account can edit portfolio items or view private messages.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={signOut}
+              className="px-4 py-2 text-sm font-medium text-white bg-ink rounded-lg hover:bg-cobalt transition-colors cursor-pointer"
+            >
+              Sign Out
+            </button>
+            <Link
+              to="/"
+              className="px-4 py-2 text-sm font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong transition-colors"
+            >
+              Return Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredProjects = projects.filter(
+    (p) =>
+      p.title.toLowerCase().includes(normalizedQuery) ||
+      p.category.toLowerCase().includes(normalizedQuery) ||
+      p.context.toLowerCase().includes(normalizedQuery)
+  );
+  const filteredPubs = publications.filter(
+    (p) =>
+      p.title.toLowerCase().includes(normalizedQuery) ||
+      p.venueShort.toLowerCase().includes(normalizedQuery) ||
+      p.authors.toLowerCase().includes(normalizedQuery)
+  );
+  const filteredInquiries = inquiries.filter(
+    (inq) => inboxFilter === 'all' || inq.status === inboxFilter
+  );
+  const unreadCount = inquiries.filter((i) => i.status === 'new').length;
+
+  const newProjectTemplate = (): ManagedProject => ({
+    id: '',
+    title: '',
+    context: 'Unity · Personal Project',
+    category: 'Unity',
+    year: String(new Date().getFullYear()),
+    timeline: '6 weeks',
+    role: 'Developer',
+    stack: ['Unity 6', 'C#'],
+    summary: '',
+    featured: false,
+    visualType: 'photo',
+    imageSrc: '/src/assets/images/unity_terrain_scene_1798381152798.jpg',
+    imageAlt: '',
+    outcomeMetric: '',
+    outcomeContext: '',
+    overview: '',
+    technicalDetails: '',
+    approach: '',
+    result: '',
+    repoUrl: '',
+    order: projects.length,
+  });
+
+  const newPublicationTemplate = (): ManagedPublication => ({
+    id: '',
+    title: '',
+    authors: 'M. Hsieh',
+    venue: '',
+    venueShort: 'Lab Demo',
+    type: 'Poster & Demo',
+    year: String(new Date().getFullYear()),
+    award: '',
+    abstract: '',
+    keyTakeaway: '',
+    doi: '',
+    bibtex: '',
+    order: publications.length,
+  });
+
+  return (
+    <div className="w-full py-10 md:py-12">
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 space-y-8">
+        {/* Top bar breadcrumb & actions */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-hairline">
+          <div>
+            <p className="text-[12px] text-ink-subtle tabular-nums">
+              Dashboard / <span className="capitalize text-ink">{activeTab}</span>
+            </p>
+            <h1 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink mt-1">
+              Portfolio Editor
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to="/work"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>View Live Site</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink-muted border border-hairline rounded-lg hover:text-ink hover:border-hairline-strong transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>
+
+        {/* One-click seed banner if cloud database is empty */}
+        {!isSeeded && (
+          <div className="p-5 rounded-xl border border-cobalt/30 bg-cobalt/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Database className="w-5 h-5 text-cobalt mt-0.5 shrink-0" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="text-[14px] font-semibold text-ink">
+                  Database is currently empty
+                </p>
+                <p className="text-[13px] text-ink-muted">
+                  Your site is showing the starter content. Save it to Firestore once to edit every
+                  project, paper, and profile field persistently.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={handleSeed}
+              className="px-4 py-2 text-[13px] font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {seeding ? 'Saving...' : 'Initialize Database'}
+            </button>
+          </div>
+        )}
+
+        {/* Sidebar + Main Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Sidebar Navigation */}
+          <aside className="lg:col-span-3 flex lg:flex-col gap-1 overflow-x-auto pb-2 lg:pb-0">
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setEditingProject(null);
+                    setEditingPub(null);
+                    setSearchQuery('');
+                  }}
+                  className={`flex items-center justify-between gap-3 px-3.5 py-2.5 text-[14px] font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-surface border border-hairline text-ink'
+                      : 'text-ink-muted hover:text-ink hover:bg-surface-muted border border-transparent'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </span>
+                  {tab.id === 'inbox' && unreadCount > 0 && (
+                    <span className="text-[12px] font-semibold text-cobalt tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <p className="hidden lg:block px-3.5 pt-6 text-[12px] text-ink-subtle truncate">
+              {user.email}
+            </p>
+          </aside>
+
+          {/* Main Content Panel */}
+          <div className="lg:col-span-9 p-6 md:p-8 rounded-2xl border border-hairline bg-surface">
+            {/* PROJECTS TAB */}
+            {activeTab === 'projects' &&
+              (editingProject ? (
+                <ProjectEditorForm
+                  initial={editingProject.item}
+                  isNew={editingProject.isNew}
+                  onCancel={() => setEditingProject(null)}
+                  onSave={upsertProject}
+                />
+              ) : (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="relative flex-1 max-w-sm">
+                      <Search
+                        className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search projects..."
+                        className="w-full pl-9 pr-3 py-2 text-[13px] bg-canvas border border-hairline rounded-lg focus:outline-none focus:border-cobalt"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingProject({ item: newProjectTemplate(), isNew: true })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>New Project</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-hairline border-t border-b border-hairline">
+                    {filteredProjects.map((project) => (
+                      <div
+                        key={project.id}
+                        className="py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-display text-[15px] font-semibold text-ink truncate">
+                            {project.title}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                            {project.category} · {project.year} · {project.context}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            to={`/work/${project.id}`}
+                            aria-label={`View ${project.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-muted transition-colors"
+                          >
+                            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setEditingProject({ item: project, isNew: false })}
+                            aria-label={`Edit ${project.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteProject(project.id)}
+                            aria-label={`Delete ${project.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {filteredProjects.length === 0 && (
+                      <p className="py-10 text-center text-[14px] text-ink-subtle">
+                        No projects match your search.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+            {/* PUBLICATIONS TAB */}
+            {activeTab === 'publications' &&
+              (editingPub ? (
+                <PublicationEditorForm
+                  initial={editingPub.item}
+                  isNew={editingPub.isNew}
+                  onCancel={() => setEditingPub(null)}
+                  onSave={upsertPublication}
+                />
+              ) : (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="relative flex-1 max-w-sm">
+                      <Search
+                        className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search papers..."
+                        className="w-full pl-9 pr-3 py-2 text-[13px] bg-canvas border border-hairline rounded-lg focus:outline-none focus:border-cobalt"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingPub({ item: newPublicationTemplate(), isNew: true })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>New Publication</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-hairline border-t border-b border-hairline">
+                    {filteredPubs.map((pub) => (
+                      <div
+                        key={pub.id}
+                        className="py-4 flex items-start justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-display text-[15px] font-semibold text-ink leading-snug">
+                            {pub.title}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle tabular-nums">
+                            {pub.year} · {pub.type} · {pub.venueShort} · {pub.authors}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingPub({ item: pub, isNew: false })}
+                            aria-label={`Edit ${pub.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deletePublication(pub.id)}
+                            aria-label={`Delete ${pub.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {filteredPubs.length === 0 && (
+                      <p className="py-10 text-center text-[14px] text-ink-subtle">
+                        No publications match your search.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+            {/* PROFILE TAB */}
+            {activeTab === 'profile' && (
+              <ProfileEditorForm
+                key={profile.name + profile.headline}
+                initial={profile}
+                onSave={saveProfile}
+              />
+            )}
+
+            {/* SKILLS & TIMELINE TAB */}
+            {activeTab === 'about' && (
+              <div className="space-y-12">
+                {/* Capabilities */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="font-display text-xl font-semibold text-ink">Capabilities</h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingCap({
+                          item: {
+                            id: '',
+                            index: `0${capabilities.length + 1}`,
+                            title: '',
+                            description: '',
+                            tools: '',
+                            order: capabilities.length,
+                          },
+                          isNew: true,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>Add Capability</span>
+                    </button>
+                  </div>
+
+                  {editingCap && (
+                    <CapabilityEditorForm
+                      initial={editingCap.item}
+                      isNew={editingCap.isNew}
+                      onCancel={() => setEditingCap(null)}
+                      onSave={upsertCapability}
+                    />
+                  )}
+
+                  <div className="divide-y divide-hairline border-t border-b border-hairline">
+                    {capabilities.map((cap) => (
+                      <div key={cap.id} className="py-3.5 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="font-display text-[15px] font-semibold text-ink truncate">
+                            {cap.index}. {cap.title}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle truncate">{cap.tools}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCap({ item: cap, isNew: false })}
+                            aria-label={`Edit ${cap.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteCapability(cap.id)}
+                            aria-label={`Delete ${cap.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Experience */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-4">
+                    <h2 className="font-display text-xl font-semibold text-ink">Experience</h2>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingExp({
+                          item: {
+                            id: '',
+                            period: '',
+                            role: '',
+                            organization: '',
+                            location: 'Taipei',
+                            note: '',
+                            order: experience.length,
+                          },
+                          isNew: true,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>Add Role</span>
+                    </button>
+                  </div>
+
+                  {editingExp && (
+                    <ExperienceEditorForm
+                      initial={editingExp.item}
+                      isNew={editingExp.isNew}
+                      onCancel={() => setEditingExp(null)}
+                      onSave={upsertExperience}
+                    />
+                  )}
+
+                  <div className="divide-y divide-hairline border-t border-b border-hairline">
+                    {experience.map((exp) => (
+                      <div key={exp.id} className="py-3.5 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="font-display text-[15px] font-semibold text-ink truncate">
+                            {exp.role}
+                          </p>
+                          <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                            {exp.period} · {exp.organization} · {exp.location}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingExp({ item: exp, isNew: false })}
+                            aria-label={`Edit ${exp.role}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteExperience(exp.id)}
+                            aria-label={`Delete ${exp.role}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* INBOX TAB */}
+            {activeTab === 'inbox' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div
+                    role="tablist"
+                    aria-label="Filter inquiries"
+                    className="inline-flex items-center gap-1 p-1 bg-canvas border border-hairline rounded-lg"
+                  >
+                    {(['all', 'new', 'read', 'archived'] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        role="tab"
+                        aria-selected={inboxFilter === status}
+                        onClick={() => setInboxFilter(status)}
+                        className={`px-3 py-1 text-[12px] font-medium capitalize rounded-md transition-colors cursor-pointer ${
+                          inboxFilter === status
+                            ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        {status}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => loadInquiries()}
+                    className="text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+                  >
+                    Refresh Inbox
+                  </button>
+                </div>
+
+                <div className="divide-y divide-hairline border-t border-b border-hairline">
+                  {filteredInquiries.map((inq) => (
+                    <article key={inq.id} className="py-5 space-y-2">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="font-display text-[15px] font-semibold text-ink">
+                            {inq.name} · <span className="font-normal text-ink-muted">{inq.email}</span>
+                          </p>
+                          <p className="text-[12px] text-ink-subtle tabular-nums">
+                            {inq.topic} · {new Date(inq.createdAtMs).toLocaleDateString()} ·{' '}
+                            <span className="capitalize font-medium text-ink">{inq.status}</span>
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {inq.status === 'new' && (
+                            <button
+                              type="button"
+                              onClick={() => updateInquiryStatus(inq.id, 'read')}
+                              title="Mark read"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium text-ink border border-hairline rounded-md hover:border-cobalt hover:text-cobalt cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Read</span>
+                            </button>
+                          )}
+                          {inq.status !== 'archived' && (
+                            <button
+                              type="button"
+                              onClick={() => updateInquiryStatus(inq.id, 'archived')}
+                              title="Archive"
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-ink hover:bg-surface-muted cursor-pointer"
+                            >
+                              <Archive className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => deleteInquiry(inq.id)}
+                            title="Delete"
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-md text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      <p className="text-[14px] leading-[1.65] text-ink/90 whitespace-pre-line">
+                        {inq.message}
+                      </p>
+                    </article>
+                  ))}
+
+                  {filteredInquiries.length === 0 && (
+                    <p className="py-12 text-center text-[14px] text-ink-subtle">
+                      No messages in this view yet. Inquiries submitted through the Contact drawer
+                      appear here privately.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1061 @@
+import { type FormEvent, useState } from 'react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import type {
+  ManagedCapability,
+  ManagedExperience,
+  ManagedProject,
+  ManagedPublication,
+  SiteProfileData,
+} from '../context/PortfolioContext';
+import type { ProjectCategory, PublicationType } from '../data/portfolio';
+import { LIMITS } from '../lib/validation';
+
+const BUNDLED_IMAGE_PRESETS = [
+  { label: 'Lab Desk Portrait', path: '/src/assets/images/hero_digital_lab_1798381154755.jpg' },
+  { label: 'Basalt Coast (Unity HDRP)', path: '/src/assets/images/unity_terrain_scene_1798381152798.jpg' },
+  { label: 'Glass Refraction Shader', path: '/src/assets/images/unity_shader_study_1798381155309.jpg' },
+  { label: 'VR Headset Prototype', path: '/src/assets/images/unity_vr_prototype_1798381154694.jpg' },
+  { label: 'HCI Optical Bench', path: '/src/assets/images/lab_publication_sensor_1798381155984.jpg' },
+  { label: 'Architecture Monograph', path: '/src/assets/images/project_architecture_monograph_1798380299988.jpg' },
+];
+
+const inputClass =
+  'w-full px-3.5 py-2 text-[14px] text-ink bg-canvas border border-hairline rounded-lg placeholder:text-ink-subtle/70 focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15 transition-colors';
+const labelClass = 'block text-[12px] font-medium text-ink-muted mb-1';
+
+interface ProfileEditorProps {
+  initial: SiteProfileData;
+  onSave: (next: SiteProfileData) => Promise<void>;
+}
+
+export function ProfileEditorForm({ initial, onSave }: ProfileEditorProps) {
+  const [form, setForm] = useState<SiteProfileData>(initial);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatus('');
+    try {
+      await onSave(form);
+      setStatus('Profile saved to database.');
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to save profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label htmlFor="prof-name" className={labelClass}>
+            Display Name
+          </label>
+          <input
+            id="prof-name"
+            required
+            maxLength={LIMITS.profile.name}
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="prof-email" className={labelClass}>
+            Public Contact Email
+          </label>
+          <input
+            id="prof-email"
+            type="email"
+            required
+            maxLength={LIMITS.profile.email}
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-role" className={labelClass}>
+            Role &amp; Location Line
+          </label>
+          <input
+            id="prof-role"
+            required
+            maxLength={LIMITS.profile.roleLine}
+            value={form.roleLine}
+            onChange={(e) => setForm({ ...form, roleLine: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-headline" className={labelClass}>
+            Hero Headline
+          </label>
+          <input
+            id="prof-headline"
+            required
+            maxLength={LIMITS.profile.headline}
+            value={form.headline}
+            onChange={(e) => setForm({ ...form, headline: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-lead" className={labelClass}>
+            Hero Lead Paragraph
+          </label>
+          <textarea
+            id="prof-lead"
+            rows={3}
+            required
+            maxLength={LIMITS.profile.lead}
+            value={form.lead}
+            onChange={(e) => setForm({ ...form, lead: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-bio-lead" className={labelClass}>
+            About Page Statement
+          </label>
+          <textarea
+            id="prof-bio-lead"
+            rows={2}
+            required
+            maxLength={LIMITS.profile.bioLead}
+            value={form.bioLead}
+            onChange={(e) => setForm({ ...form, bioLead: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-bio-body" className={labelClass}>
+            About Page Body
+          </label>
+          <textarea
+            id="prof-bio-body"
+            rows={4}
+            required
+            maxLength={LIMITS.profile.bioBody}
+            value={form.bioBody}
+            onChange={(e) => setForm({ ...form, bioBody: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="prof-hero-img" className={labelClass}>
+            Hero Image URL or Path
+          </label>
+          <input
+            id="prof-hero-img"
+            maxLength={LIMITS.profile.heroImage}
+            value={form.heroImage}
+            onChange={(e) => setForm({ ...form, heroImage: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="prof-hero-preset" className={labelClass}>
+            Or Choose Bundled Image
+          </label>
+          <select
+            id="prof-hero-preset"
+            value=""
+            onChange={(e) => {
+              if (e.target.value) setForm({ ...form, heroImage: e.target.value });
+            }}
+            className={inputClass}
+          >
+            <option value="">Select preset...</option>
+            {BUNDLED_IMAGE_PRESETS.map((preset) => (
+              <option key={preset.path} value={preset.path}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="prof-hero-alt" className={labelClass}>
+            Hero Image Alt Text
+          </label>
+          <input
+            id="prof-hero-alt"
+            maxLength={LIMITS.profile.heroImageAlt}
+            value={form.heroImageAlt}
+            onChange={(e) => setForm({ ...form, heroImageAlt: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {/* Proof metrics */}
+      <div className="pt-6 border-t border-hairline space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-base font-semibold text-ink">
+            Hero Proof Metrics ({form.proofMetrics.length}/{LIMITS.profile.proofMetricsMax})
+          </h3>
+          {form.proofMetrics.length < LIMITS.profile.proofMetricsMax && (
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  proofMetrics: [...form.proofMetrics, { value: '', label: '' }],
+                })
+              }
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add Metric</span>
+            </button>
+          )}
+        </div>
+        <div className="space-y-2.5">
+          {form.proofMetrics.map((metric, idx) => (
+            <div key={idx} className="grid grid-cols-12 gap-3 items-center">
+              <input
+                aria-label={`Metric ${idx + 1} value`}
+                placeholder="6"
+                maxLength={LIMITS.profile.metricValue}
+                value={metric.value}
+                onChange={(e) => {
+                  const next = [...form.proofMetrics];
+                  next[idx] = { ...metric, value: e.target.value };
+                  setForm({ ...form, proofMetrics: next });
+                }}
+                className={`${inputClass} col-span-4 tabular-nums`}
+              />
+              <input
+                aria-label={`Metric ${idx + 1} label`}
+                placeholder="Unity & interactive builds"
+                maxLength={LIMITS.profile.metricLabel}
+                value={metric.label}
+                onChange={(e) => {
+                  const next = [...form.proofMetrics];
+                  next[idx] = { ...metric, label: e.target.value };
+                  setForm({ ...form, proofMetrics: next });
+                }}
+                className={`${inputClass} col-span-7`}
+              />
+              <button
+                type="button"
+                aria-label={`Remove metric ${idx + 1}`}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    proofMetrics: form.proofMetrics.filter((_, i) => i !== idx),
+                  })
+                }
+                className="col-span-1 h-9 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Social links */}
+      <div className="pt-6 border-t border-hairline space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-base font-semibold text-ink">
+            Footer Links ({form.socials.length}/{LIMITS.profile.socialsMax})
+          </h3>
+          {form.socials.length < LIMITS.profile.socialsMax && (
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  socials: [...form.socials, { label: '', href: 'https://' }],
+                })
+              }
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add Link</span>
+            </button>
+          )}
+        </div>
+        <div className="space-y-2.5">
+          {form.socials.map((link, idx) => (
+            <div key={idx} className="grid grid-cols-12 gap-3 items-center">
+              <input
+                aria-label={`Social ${idx + 1} label`}
+                placeholder="GitHub"
+                maxLength={LIMITS.profile.socialLabel}
+                value={link.label}
+                onChange={(e) => {
+                  const next = [...form.socials];
+                  next[idx] = { ...link, label: e.target.value };
+                  setForm({ ...form, socials: next });
+                }}
+                className={`${inputClass} col-span-4`}
+              />
+              <input
+                aria-label={`Social ${idx + 1} URL`}
+                placeholder="https://github.com/..."
+                maxLength={LIMITS.profile.socialHref}
+                value={link.href}
+                onChange={(e) => {
+                  const next = [...form.socials];
+                  next[idx] = { ...link, href: e.target.value };
+                  setForm({ ...form, socials: next });
+                }}
+                className={`${inputClass} col-span-7`}
+              />
+              <button
+                type="button"
+                aria-label={`Remove link ${idx + 1}`}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    socials: form.socials.filter((_, i) => i !== idx),
+                  })
+                }
+                className="col-span-1 h-9 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-4">
+        <p className="text-[13px] text-ink-muted">{status}</p>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-5 py-2.5 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 transition-colors cursor-pointer"
+        >
+          {saving ? 'Saving...' : 'Save Profile'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface ProjectEditorProps {
+  initial: ManagedProject;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (project: ManagedProject, isNew: boolean) => Promise<void>;
+}
+
+export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectEditorProps) {
+  const [form, setForm] = useState<ManagedProject>(initial);
+  const [stackText, setStackText] = useState(initial.stack.join(', '));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const parsedStack = stackText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, LIMITS.project.stackMax);
+      await onSave({ ...form, stack: parsedStack }, isNew);
+      onCancel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save project.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Projects</span>
+      </button>
+
+      <h3 className="font-display text-2xl font-semibold text-ink">
+        {isNew ? 'New Project' : `Edit ${initial.title}`}
+      </h3>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label htmlFor="proj-title" className={labelClass}>Title</label>
+          <input
+            id="proj-title"
+            required
+            maxLength={LIMITS.project.title}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-context" className={labelClass}>Context / Lab / Engine</label>
+          <input
+            id="proj-context"
+            required
+            maxLength={LIMITS.project.context}
+            value={form.context}
+            onChange={(e) => setForm({ ...form, context: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-category" className={labelClass}>Category</label>
+          <select
+            id="proj-category"
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value as ProjectCategory })}
+            className={inputClass}
+          >
+            <option value="Unity">Unity</option>
+            <option value="Shaders">Shaders</option>
+            <option value="VR & Lab">VR &amp; Lab</option>
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="proj-year" className={labelClass}>Year</label>
+            <input
+              id="proj-year"
+              required
+              minLength={4}
+              maxLength={LIMITS.project.year}
+              value={form.year}
+              onChange={(e) => setForm({ ...form, year: e.target.value })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="proj-order" className={labelClass}>Sort Order</label>
+            <input
+              id="proj-order"
+              type="number"
+              value={form.order}
+              onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="proj-role" className={labelClass}>Your Role</label>
+          <input
+            id="proj-role"
+            required
+            maxLength={LIMITS.project.role}
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-timeline" className={labelClass}>Duration</label>
+          <input
+            id="proj-timeline"
+            required
+            maxLength={LIMITS.project.timeline}
+            value={form.timeline}
+            onChange={(e) => setForm({ ...form, timeline: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-stack" className={labelClass}>Tools &amp; Stack (comma-separated)</label>
+          <input
+            id="proj-stack"
+            value={stackText}
+            onChange={(e) => setStackText(e.target.value)}
+            placeholder="Unity 6, C#, HLSL, OpenXR"
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-summary" className={labelClass}>Card Summary</label>
+          <textarea
+            id="proj-summary"
+            rows={2}
+            required
+            maxLength={LIMITS.project.summary}
+            value={form.summary}
+            onChange={(e) => setForm({ ...form, summary: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-visual" className={labelClass}>Visual Display</label>
+          <select
+            id="proj-visual"
+            value={form.visualType}
+            onChange={(e) =>
+              setForm({ ...form, visualType: e.target.value as 'photo' | 'specimen' })
+            }
+            className={inputClass}
+          >
+            <option value="photo">Photograph / Render</option>
+            <option value="specimen">Compute Pipeline Specimen</option>
+          </select>
+        </div>
+        <div className="flex items-end pb-2">
+          <label className="inline-flex items-center gap-2 text-[13px] font-medium text-ink cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(form.featured)}
+              onChange={(e) => setForm({ ...form, featured: e.target.checked })}
+              className="w-4 h-4 accent-[#1d4ed8]"
+            />
+            <span>Mark as Featured</span>
+          </label>
+        </div>
+        <div>
+          <label htmlFor="proj-img" className={labelClass}>Image URL or Path</label>
+          <input
+            id="proj-img"
+            maxLength={LIMITS.project.imageSrc}
+            value={form.imageSrc ?? ''}
+            onChange={(e) => setForm({ ...form, imageSrc: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-img-preset" className={labelClass}>Or Choose Bundled Render</label>
+          <select
+            id="proj-img-preset"
+            value=""
+            onChange={(e) => {
+              if (e.target.value) setForm({ ...form, imageSrc: e.target.value });
+            }}
+            className={inputClass}
+          >
+            <option value="">Select preset...</option>
+            {BUNDLED_IMAGE_PRESETS.map((preset) => (
+              <option key={preset.path} value={preset.path}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-alt" className={labelClass}>Image Alt Text</label>
+          <input
+            id="proj-alt"
+            maxLength={LIMITS.project.imageAlt}
+            value={form.imageAlt ?? ''}
+            onChange={(e) => setForm({ ...form, imageAlt: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-metric" className={labelClass}>Headline Metric</label>
+          <input
+            id="proj-metric"
+            maxLength={LIMITS.project.outcomeMetric}
+            value={form.outcomeMetric}
+            onChange={(e) => setForm({ ...form, outcomeMetric: e.target.value })}
+            placeholder="72 fps @ 1440p"
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="proj-metric-ctx" className={labelClass}>Metric Context</label>
+          <input
+            id="proj-metric-ctx"
+            maxLength={LIMITS.project.outcomeContext}
+            value={form.outcomeContext}
+            onChange={(e) => setForm({ ...form, outcomeContext: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-repo" className={labelClass}>Source Repository URL (optional)</label>
+          <input
+            id="proj-repo"
+            maxLength={LIMITS.project.repoUrl}
+            value={form.repoUrl ?? ''}
+            onChange={(e) => setForm({ ...form, repoUrl: e.target.value })}
+            placeholder="https://github.com/..."
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-overview" className={labelClass}>Overview</label>
+          <textarea
+            id="proj-overview"
+            rows={3}
+            required
+            maxLength={LIMITS.project.overview}
+            value={form.overview}
+            onChange={(e) => setForm({ ...form, overview: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-tech" className={labelClass}>Technical Breakdown</label>
+          <textarea
+            id="proj-tech"
+            rows={3}
+            required
+            maxLength={LIMITS.project.technicalDetails}
+            value={form.technicalDetails}
+            onChange={(e) => setForm({ ...form, technicalDetails: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-approach" className={labelClass}>Process</label>
+          <textarea
+            id="proj-approach"
+            rows={3}
+            required
+            maxLength={LIMITS.project.approach}
+            value={form.approach}
+            onChange={(e) => setForm({ ...form, approach: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="proj-result" className={labelClass}>Outcome</label>
+          <textarea
+            id="proj-result"
+            rows={3}
+            required
+            maxLength={LIMITS.project.result}
+            value={form.result}
+            onChange={(e) => setForm({ ...form, result: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {error && <p className="text-[13px] font-medium text-[#b91c1c]">{error}</p>}
+
+      <div className="pt-4 border-t border-hairline flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 text-sm font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-5 py-2 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : isNew ? 'Create Project' : 'Save Changes'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface PublicationEditorProps {
+  initial: ManagedPublication;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (pub: ManagedPublication, isNew: boolean) => Promise<void>;
+}
+
+export function PublicationEditorForm({ initial, isNew, onCancel, onSave }: PublicationEditorProps) {
+  const [form, setForm] = useState<ManagedPublication>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(form, isNew);
+      onCancel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save publication.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Publications</span>
+      </button>
+
+      <h3 className="font-display text-2xl font-semibold text-ink">
+        {isNew ? 'New Publication' : 'Edit Publication'}
+      </h3>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="md:col-span-2">
+          <label htmlFor="pub-title" className={labelClass}>Paper Title</label>
+          <input
+            id="pub-title"
+            required
+            maxLength={LIMITS.publication.title}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-authors" className={labelClass}>Authors</label>
+          <input
+            id="pub-authors"
+            required
+            maxLength={LIMITS.publication.authors}
+            value={form.authors}
+            onChange={(e) => setForm({ ...form, authors: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-venue" className={labelClass}>Full Venue / Conference Name</label>
+          <input
+            id="pub-venue"
+            required
+            maxLength={LIMITS.publication.venue}
+            value={form.venue}
+            onChange={(e) => setForm({ ...form, venue: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="pub-venue-short" className={labelClass}>Short Venue Label</label>
+          <input
+            id="pub-venue-short"
+            required
+            maxLength={LIMITS.publication.venueShort}
+            value={form.venueShort}
+            onChange={(e) => setForm({ ...form, venueShort: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="pub-type" className={labelClass}>Publication Type</label>
+          <select
+            id="pub-type"
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value as PublicationType })}
+            className={inputClass}
+          >
+            <option value="Conference">Conference</option>
+            <option value="Workshop">Workshop</option>
+            <option value="Poster & Demo">Poster &amp; Demo</option>
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="pub-year" className={labelClass}>Year</label>
+            <input
+              id="pub-year"
+              required
+              minLength={4}
+              maxLength={LIMITS.publication.year}
+              value={form.year}
+              onChange={(e) => setForm({ ...form, year: e.target.value })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="pub-order" className={labelClass}>Sort Order</label>
+            <input
+              id="pub-order"
+              type="number"
+              value={form.order}
+              onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        </div>
+        <div>
+          <label htmlFor="pub-award" className={labelClass}>Award / Recognition (optional)</label>
+          <input
+            id="pub-award"
+            maxLength={LIMITS.publication.award}
+            value={form.award ?? ''}
+            onChange={(e) => setForm({ ...form, award: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-takeaway" className={labelClass}>Key Takeaway (1 line)</label>
+          <input
+            id="pub-takeaway"
+            required
+            maxLength={LIMITS.publication.keyTakeaway}
+            value={form.keyTakeaway}
+            onChange={(e) => setForm({ ...form, keyTakeaway: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-abstract" className={labelClass}>Abstract</label>
+          <textarea
+            id="pub-abstract"
+            rows={5}
+            required
+            maxLength={LIMITS.publication.abstract}
+            value={form.abstract}
+            onChange={(e) => setForm({ ...form, abstract: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-doi" className={labelClass}>DOI / PDF URL</label>
+          <input
+            id="pub-doi"
+            maxLength={LIMITS.publication.doi}
+            value={form.doi}
+            onChange={(e) => setForm({ ...form, doi: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label htmlFor="pub-bibtex" className={labelClass}>BibTeX Entry</label>
+          <textarea
+            id="pub-bibtex"
+            rows={6}
+            maxLength={LIMITS.publication.bibtex}
+            value={form.bibtex}
+            onChange={(e) => setForm({ ...form, bibtex: e.target.value })}
+            className={`${inputClass} font-mono text-[12px]`}
+          />
+        </div>
+      </div>
+
+      {error && <p className="text-[13px] font-medium text-[#b91c1c]">{error}</p>}
+
+      <div className="pt-4 border-t border-hairline flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 text-sm font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-5 py-2 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : isNew ? 'Add Publication' : 'Save Changes'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface CapabilityEditorProps {
+  initial: ManagedCapability;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (cap: ManagedCapability, isNew: boolean) => Promise<void>;
+}
+
+export function CapabilityEditorForm({ initial, isNew, onCancel, onSave }: CapabilityEditorProps) {
+  const [form, setForm] = useState<ManagedCapability>(initial);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(form, isNew);
+      onCancel();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4 p-5 rounded-xl bg-canvas border border-hairline">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div className="md:col-span-2">
+          <label className={labelClass}>Index</label>
+          <input
+            required
+            maxLength={LIMITS.capability.index}
+            value={form.index}
+            onChange={(e) => setForm({ ...form, index: e.target.value })}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+        <div className="md:col-span-8">
+          <label className={labelClass}>Title</label>
+          <input
+            required
+            maxLength={LIMITS.capability.title}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label className={labelClass}>Order</label>
+          <input
+            type="number"
+            value={form.order}
+            onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+        <div className="md:col-span-12">
+          <label className={labelClass}>Description</label>
+          <textarea
+            rows={2}
+            required
+            maxLength={LIMITS.capability.description}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-12">
+          <label className={labelClass}>Tools</label>
+          <input
+            required
+            maxLength={LIMITS.capability.tools}
+            value={form.tools}
+            onChange={(e) => setForm({ ...form, tools: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-3.5 py-1.5 text-[13px] font-medium text-ink border border-hairline rounded-lg cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-4 py-1.5 text-[13px] font-medium text-white bg-cobalt rounded-lg disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface ExperienceEditorProps {
+  initial: ManagedExperience;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (exp: ManagedExperience, isNew: boolean) => Promise<void>;
+}
+
+export function ExperienceEditorForm({ initial, isNew, onCancel, onSave }: ExperienceEditorProps) {
+  const [form, setForm] = useState<ManagedExperience>(initial);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await onSave(form, isNew);
+      onCancel();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4 p-5 rounded-xl bg-canvas border border-hairline">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div className="md:col-span-3">
+          <label className={labelClass}>Period</label>
+          <input
+            required
+            maxLength={LIMITS.experience.period}
+            value={form.period}
+            onChange={(e) => setForm({ ...form, period: e.target.value })}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+        <div className="md:col-span-7">
+          <label className={labelClass}>Role</label>
+          <input
+            required
+            maxLength={LIMITS.experience.role}
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2">
+          <label className={labelClass}>Order</label>
+          <input
+            type="number"
+            value={form.order}
+            onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+            className={`${inputClass} tabular-nums`}
+          />
+        </div>
+        <div className="md:col-span-7">
+          <label className={labelClass}>Organization / Lab</label>
+          <input
+            required
+            maxLength={LIMITS.experience.organization}
+            value={form.organization}
+            onChange={(e) => setForm({ ...form, organization: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-5">
+          <label className={labelClass}>Location</label>
+          <input
+            required
+            maxLength={LIMITS.experience.location}
+            value={form.location}
+            onChange={(e) => setForm({ ...form, location: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-12">
+          <label className={labelClass}>Summary Note</label>
+          <textarea
+            rows={2}
+            required
+            maxLength={LIMITS.experience.note}
+            value={form.note}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-3.5 py-1.5 text-[13px] font-medium text-ink border border-hairline rounded-lg cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-4 py-1.5 text-[13px] font-medium text-white bg-cobalt rounded-lg disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
