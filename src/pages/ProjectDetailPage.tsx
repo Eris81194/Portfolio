@@ -25,7 +25,7 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
           className="inline-flex items-center gap-2 text-sm font-medium text-cobalt hover:text-cobalt-hover"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          <span>Back to Work</span>
+          <span>Back to Projects</span>
         </Link>
       </section>
     );
@@ -45,7 +45,7 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
             className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-cobalt transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>All Work</span>
+            <span>All Projects</span>
           </Link>
           <div className="flex items-center gap-2 tabular-nums">
             <span>{project.category}</span>

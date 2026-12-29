@@ -46,7 +46,7 @@ export function HomePage() {
                   to="/work"
                   className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-white bg-cobalt rounded-lg transition-colors duration-150 hover:bg-cobalt-hover whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                 >
-                  <span>Explore Work &amp; 3D Rig</span>
+                  <span>Explore Projects &amp; 3D Rig</span>
                   <ArrowDownRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
 
@@ -116,7 +116,7 @@ export function HomePage() {
                 Selected Highlights
               </h2>
               <p className="text-[15px] text-ink-muted">
-                Recent Unity environments, shader studies, and an interactive 3D hardware rig on the Work page.
+                Recent Unity environments, shader studies, and an interactive 3D hardware rig on the Projects page.
               </p>
             </div>
             <Link

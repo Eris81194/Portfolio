@@ -173,6 +173,43 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "email", "topic", "message", "status", "createdAt"]
+    },
+    "Model3D": {
+      "title": "Model3D",
+      "description": "Interactive 3D modelling project shown in the Work page viewer.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "tools": { "type": "string", "maxLength": 200 },
+        "year": { "type": "string", "minLength": 4, "maxLength": 12 },
+        "sourceType": { "type": "string", "enum": ["optical-rig", "glb-url", "image-only"] },
+        "modelUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailSrc": { "type": "string", "maxLength": 450000 },
+        "defaultFinish": { "type": "string", "enum": ["matte", "titanium", "wireframe"] },
+        "linkedProjectId": { "type": "string", "maxLength": 128 },
+        "order": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "description",
+        "tools",
+        "year",
+        "sourceType",
+        "modelUrl",
+        "thumbnailSrc",
+        "defaultFinish",
+        "linkedProjectId",
+        "order",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -195,6 +232,10 @@
     "/experience/{expId}": {
       "schema": { "$ref": "#/entities/Experience" },
       "description": "Public experience entries shown on the About page."
+    },
+    "/models3d/{modelId}": {
+      "schema": { "$ref": "#/entities/Model3D" },
+      "description": "Public interactive 3D modelling entries displayed on the Work page."
     },
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },

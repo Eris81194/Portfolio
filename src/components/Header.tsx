@@ -5,7 +5,7 @@ import { usePortfolio } from '../context/PortfolioContext';
 
 const PUBLIC_NAV_LINKS = [
   { label: 'Home', to: '/', end: true },
-  { label: 'Work', to: '/work', end: false },
+  { label: 'Projects', to: '/work', end: false },
   { label: 'Publications', to: '/publications', end: false },
   { label: 'About', to: '/about', end: false },
 ];

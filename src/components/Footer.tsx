@@ -91,7 +91,7 @@ export function Footer({ onOpenContact }: FooterProps) {
             <span>Taipei, {localTime}</span>
             <span aria-hidden="true">·</span>
             <Link to="/work" className="hover:text-ink transition-colors">
-              Work
+              Projects
             </Link>
             <Link to="/publications" className="hover:text-ink transition-colors">
               Publications

@@ -62,6 +62,24 @@ export interface ManagedProject extends ProjectItem {
   ownerId?: string;
 }
 
+export type Model3DSourceType = 'optical-rig' | 'glb-url' | 'image-only';
+
+export interface ManagedModel3D {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  tools: string;
+  year: string;
+  sourceType: Model3DSourceType;
+  modelUrl: string;
+  thumbnailSrc: string;
+  defaultFinish: 'matte' | 'titanium' | 'wireframe';
+  linkedProjectId: string;
+  order: number;
+  ownerId?: string;
+}
+
 export interface ManagedPublication extends PublicationItem {
   order: number;
   ownerId?: string;
@@ -125,9 +143,28 @@ const INITIAL_EXPERIENCE: ManagedExperience[] = DEFAULT_EXPERIENCE.map((e, idx) 
   order: idx,
 }));
 
+const INITIAL_MODELS_3D: ManagedModel3D[] = [
+  {
+    id: 'lumina-optical-rig',
+    title: 'Lumina Optical Proximity Rig',
+    subtitle: 'Composite procedural 3D model · Drag to orbit · Press H to toggle controls',
+    description:
+      'Multi-part assembly featuring a beveled aluminum plinth, procedural PCB traces, titanium emitter bezel, eight photodiode pods, refractive crystal prism, and laser-cut acrylic cover plate built in real time with Three.js.',
+    tools: 'Three.js, Procedural PBR, WebGL2',
+    year: '2026',
+    sourceType: 'optical-rig',
+    modelUrl: '',
+    thumbnailSrc: '/src/assets/images/lab_publication_sensor_1798381155984.jpg',
+    defaultFinish: 'matte',
+    linkedProjectId: 'project-lumina',
+    order: 0,
+  },
+];
+
 interface PortfolioContextValue {
   profile: SiteProfileData;
   projects: ManagedProject[];
+  models3d: ManagedModel3D[];
   publications: ManagedPublication[];
   capabilities: ManagedCapability[];
   experience: ManagedExperience[];
@@ -145,6 +182,8 @@ interface PortfolioContextValue {
   saveProfile: (next: SiteProfileData) => Promise<void>;
   upsertProject: (project: ManagedProject, isNew: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
+  upsertModel3D: (model: ManagedModel3D, isNew: boolean) => Promise<void>;
+  deleteModel3D: (id: string) => Promise<void>;
   upsertPublication: (pub: ManagedPublication, isNew: boolean) => Promise<void>;
   deletePublication: (id: string) => Promise<void>;
   upsertCapability: (cap: ManagedCapability, isNew: boolean) => Promise<void>;
@@ -161,6 +200,7 @@ const PortfolioContext = createContext<PortfolioContextValue | null>(null);
 export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<SiteProfileData>(DEFAULT_PROFILE_DATA);
   const [projects, setProjects] = useState<ManagedProject[]>(INITIAL_PROJECTS);
+  const [models3d, setModels3d] = useState<ManagedModel3D[]>(INITIAL_MODELS_3D);
   const [publications, setPublications] = useState<ManagedPublication[]>(INITIAL_PUBLICATIONS);
   const [capabilities, setCapabilities] = useState<ManagedCapability[]>(INITIAL_CAPABILITIES);
   const [experience, setExperience] = useState<ManagedExperience[]>(INITIAL_EXPERIENCE);
@@ -200,9 +240,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setLoading(true);
     try {
-      const [profileSnap, projSnap, pubSnap, capSnap, expSnap] = await Promise.all([
+      const [profileSnap, projSnap, modelSnap, pubSnap, capSnap, expSnap] = await Promise.all([
         getDoc(doc(db, 'site', 'profile')),
         getDocs(query(collection(db, 'projects'), orderBy('order', 'asc'), limit(50))),
+        getDocs(query(collection(db, 'models3d'), orderBy('order', 'asc'), limit(30))),
         getDocs(query(collection(db, 'publications'), orderBy('order', 'asc'), limit(50))),
         getDocs(query(collection(db, 'capabilities'), orderBy('order', 'asc'), limit(20))),
         getDocs(query(collection(db, 'experience'), orderBy('order', 'asc'), limit(30))),
@@ -211,6 +252,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       const hasCloudData =
         profileSnap.exists() ||
         !projSnap.empty ||
+        !modelSnap.empty ||
         !pubSnap.empty ||
         !capSnap.empty ||
         !expSnap.empty;
@@ -259,6 +301,30 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
               approach: String(d.approach ?? ''),
               result: String(d.result ?? ''),
               repoUrl: String(d.repoUrl ?? ''),
+              order: Number(d.order ?? 0),
+              ownerId: typeof d.ownerId === 'string' ? d.ownerId : undefined,
+            };
+          })
+        );
+      }
+
+      if (!modelSnap.empty) {
+        setModels3d(
+          modelSnap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              title: String(d.title ?? ''),
+              subtitle: String(d.subtitle ?? ''),
+              description: String(d.description ?? ''),
+              tools: String(d.tools ?? ''),
+              year: String(d.year ?? ''),
+              sourceType: (d.sourceType as Model3DSourceType) ?? 'optical-rig',
+              modelUrl: String(d.modelUrl ?? ''),
+              thumbnailSrc: String(d.thumbnailSrc ?? ''),
+              defaultFinish:
+                (d.defaultFinish as ManagedModel3D['defaultFinish']) ?? 'matte',
+              linkedProjectId: String(d.linkedProjectId ?? ''),
               order: Number(d.order ?? 0),
               ownerId: typeof d.ownerId === 'string' ? d.ownerId : undefined,
             };
@@ -413,6 +479,25 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           approach: clip(p.approach, LIMITS.project.approach),
           result: clip(p.result, LIMITS.project.result),
           repoUrl: clip(p.repoUrl ?? '', LIMITS.project.repoUrl),
+          order: idx,
+          ownerId: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
+
+      INITIAL_MODELS_3D.forEach((m, idx) => {
+        batch.set(doc(db, 'models3d', m.id), {
+          title: clip(m.title, LIMITS.model3d.title),
+          subtitle: clip(m.subtitle, LIMITS.model3d.subtitle),
+          description: clip(m.description, LIMITS.model3d.description),
+          tools: clip(m.tools, LIMITS.model3d.tools),
+          year: clip(m.year, LIMITS.model3d.year),
+          sourceType: m.sourceType,
+          modelUrl: clip(m.modelUrl, LIMITS.model3d.modelUrl),
+          thumbnailSrc: normalizeProjectImageSrc(m.thumbnailSrc),
+          defaultFinish: m.defaultFinish,
+          linkedProjectId: clip(m.linkedProjectId, LIMITS.model3d.linkedProjectId),
           order: idx,
           ownerId: uid,
           createdAt: serverTimestamp(),
@@ -577,6 +662,68 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       setProjects((prev) => prev.filter((item) => item.id !== id));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `projects/${id}`);
+    }
+  }, []);
+
+  const upsertModel3D = useCallback(async (model: ManagedModel3D, isNew: boolean) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Please sign in first.');
+    const safeId = isNew ? slugifyId(model.id || model.title, 'model3d') : model.id;
+    const ref = doc(db, 'models3d', safeId);
+
+    const editableFields = {
+      title: clip(model.title, LIMITS.model3d.title),
+      subtitle: clip(model.subtitle, LIMITS.model3d.subtitle),
+      description: clip(model.description, LIMITS.model3d.description),
+      tools: clip(model.tools, LIMITS.model3d.tools),
+      year: clip(model.year, LIMITS.model3d.year),
+      sourceType: model.sourceType,
+      modelUrl: clip(model.modelUrl, LIMITS.model3d.modelUrl),
+      thumbnailSrc: normalizeProjectImageSrc(model.thumbnailSrc),
+      defaultFinish: model.defaultFinish,
+      linkedProjectId: clip(model.linkedProjectId, LIMITS.model3d.linkedProjectId),
+      order: Number.isFinite(model.order) ? model.order : 0,
+      updatedAt: serverTimestamp(),
+    };
+
+    const shouldCreate = isNew || !model.ownerId;
+    try {
+      if (shouldCreate) {
+        await setDoc(ref, {
+          ...editableFields,
+          ownerId: uid,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, editableFields);
+      }
+
+      const saved: ManagedModel3D = {
+        ...model,
+        ...editableFields,
+        id: safeId,
+        ownerId: model.ownerId ?? uid,
+      };
+      setModels3d((prev) => {
+        const filtered = prev.filter((item) => item.id !== safeId);
+        return [...filtered, saved].sort((a, b) => a.order - b.order);
+      });
+      setIsSeeded(true);
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        isNew ? OperationType.CREATE : OperationType.UPDATE,
+        `models3d/${safeId}`
+      );
+    }
+  }, []);
+
+  const deleteModel3D = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'models3d', id));
+      setModels3d((prev) => prev.filter((item) => item.id !== id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `models3d/${id}`);
     }
   }, []);
 
@@ -784,6 +931,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     () => ({
       profile,
       projects,
+      models3d,
       publications,
       capabilities,
       experience,
@@ -801,6 +949,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       saveProfile,
       upsertProject,
       deleteProject,
+      upsertModel3D,
+      deleteModel3D,
       upsertPublication,
       deletePublication,
       upsertCapability,
@@ -814,6 +964,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     [
       profile,
       projects,
+      models3d,
       publications,
       capabilities,
       experience,
@@ -831,6 +982,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       saveProfile,
       upsertProject,
       deleteProject,
+      upsertModel3D,
+      deleteModel3D,
       upsertPublication,
       deletePublication,
       upsertCapability,

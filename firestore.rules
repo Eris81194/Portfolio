@@ -181,6 +181,36 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidModel3D(data) {
+      return data.keys().hasAll([
+          'title', 'subtitle', 'description', 'tools', 'year',
+          'sourceType', 'modelUrl', 'thumbnailSrc', 'defaultFinish',
+          'linkedProjectId', 'order', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'subtitle', 'description', 'tools', 'year',
+          'sourceType', 'modelUrl', 'thumbnailSrc', 'defaultFinish',
+          'linkedProjectId', 'order', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 180
+        && data.description is string && data.description.size() <= 1200
+        && data.tools is string && data.tools.size() <= 200
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 12
+        && data.sourceType in ['optical-rig', 'glb-url', 'image-only']
+        && data.modelUrl is string && data.modelUrl.size() <= 500
+        && data.thumbnailSrc is string && (
+          data.thumbnailSrc.size() <= 500 ||
+          (data.thumbnailSrc.size() <= 450000 && data.thumbnailSrc.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        )
+        && data.defaultFinish in ['matte', 'titanium', 'wireframe']
+        && data.linkedProjectId is string && data.linkedProjectId.size() <= 128
+        && data.order is number
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -229,6 +259,29 @@ service cloud.firestore {
         ])
         && isAdmin();
       allow delete: if isSignedIn() && isValidId(projectId) && isAdmin();
+    }
+
+    match /models3d/{modelId} {
+      allow get: if isValidId(modelId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(modelId)
+        && isValidModel3D(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(modelId)
+        && isValidModel3D(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'description', 'tools', 'year',
+          'sourceType', 'modelUrl', 'thumbnailSrc', 'defaultFinish',
+          'linkedProjectId', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(modelId) && isAdmin();
     }
 
     match /publications/{pubId} {

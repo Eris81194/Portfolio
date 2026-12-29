@@ -3,8 +3,10 @@ import { ArrowLeft, Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-r
 import type {
   ManagedCapability,
   ManagedExperience,
+  ManagedModel3D,
   ManagedProject,
   ManagedPublication,
+  Model3DSourceType,
   SiteProfileData,
 } from '../context/PortfolioContext';
 import type { ProjectCategory, PublicationType } from '../data/portfolio';
@@ -1203,6 +1205,364 @@ export function ExperienceEditorForm({ initial, isNew, onCancel, onSave }: Exper
           className="px-4 py-1.5 text-[13px] font-medium text-white bg-cobalt rounded-lg disabled:opacity-60 cursor-pointer"
         >
           {saving ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface Model3DEditorProps {
+  initial: ManagedModel3D;
+  isNew: boolean;
+  projects: ManagedProject[];
+  onCancel: () => void;
+  onSave: (model: ManagedModel3D, isNew: boolean) => Promise<void>;
+}
+
+export function Model3DEditorForm({
+  initial,
+  isNew,
+  projects,
+  onCancel,
+  onSave,
+}: Model3DEditorProps) {
+  const [form, setForm] = useState<ManagedModel3D>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [thumbInfo, setThumbInfo] = useState('');
+  const [thumbError, setThumbError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasUploadedThumb = isImageDataUrl(form.thumbnailSrc);
+
+  const handleThumbFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingThumb(true);
+    setThumbError('');
+    setThumbInfo('');
+    try {
+      const processed = await processThumbnailUpload(file);
+      setForm((prev) => ({ ...prev, thumbnailSrc: processed.dataUrl }));
+      setThumbInfo(`Uploaded (${processed.width}×${processed.height} · ~${processed.approxKb} KB)`);
+    } catch (err) {
+      setThumbError(err instanceof Error ? err.message : 'Failed to process image.');
+    } finally {
+      setUploadingThumb(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (form.sourceType === 'glb-url' && !form.modelUrl.trim()) {
+      setError('Please enter a direct .glb or .gltf model URL, or choose another display mode.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(form, isNew);
+      onCancel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save 3D model.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to 3D Models</span>
+      </button>
+
+      <h3 className="font-display text-2xl font-semibold text-ink">
+        {isNew ? 'New 3D Model' : `Edit ${initial.title}`}
+      </h3>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="md:col-span-2">
+          <label htmlFor="m3d-title" className={labelClass}>Title *</label>
+          <input
+            id="m3d-title"
+            required
+            maxLength={LIMITS.model3d.title}
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="Modular Mech Turret"
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="m3d-subtitle" className={labelClass}>Viewer Subtitle (optional)</label>
+          <input
+            id="m3d-subtitle"
+            maxLength={LIMITS.model3d.subtitle}
+            value={form.subtitle}
+            onChange={(e) => setForm({ ...form, subtitle: e.target.value })}
+            placeholder="Hard-surface study · Drag to orbit · Press H to toggle controls"
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="m3d-source" className={labelClass}>3D Source Mode *</label>
+          <select
+            id="m3d-source"
+            value={form.sourceType}
+            onChange={(e) =>
+              setForm({ ...form, sourceType: e.target.value as Model3DSourceType })
+            }
+            className={inputClass}
+          >
+            <option value="optical-rig">Built-in Interactive Optical Rig</option>
+            <option value="glb-url">Custom .glb / .gltf File URL</option>
+            <option value="image-only">Render Preview Image Only</option>
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="m3d-year" className={labelClass}>Year *</label>
+            <input
+              id="m3d-year"
+              required
+              minLength={4}
+              maxLength={LIMITS.model3d.year}
+              value={form.year}
+              onChange={(e) => setForm({ ...form, year: e.target.value })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="m3d-order" className={labelClass}>Sort Order</label>
+            <input
+              id="m3d-order"
+              type="number"
+              value={form.order}
+              onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        </div>
+
+        {form.sourceType === 'glb-url' && (
+          <div className="md:col-span-2">
+            <label htmlFor="m3d-url" className={labelClass}>
+              Direct .glb / .gltf URL *
+            </label>
+            <input
+              id="m3d-url"
+              required
+              maxLength={LIMITS.model3d.modelUrl}
+              value={form.modelUrl}
+              onChange={(e) => setForm({ ...form, modelUrl: e.target.value })}
+              placeholder="https://example.com/models/asset.glb"
+              className={inputClass}
+            />
+            <p className="text-[11px] text-ink-subtle mt-1">
+              Host the file somewhere with CORS enabled (e.g. GitHub raw/Pages, Cloudflare R2, or Sketchfab export).
+            </p>
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="m3d-finish" className={labelClass}>Default Finish</label>
+          <select
+            id="m3d-finish"
+            value={form.defaultFinish}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                defaultFinish: e.target.value as ManagedModel3D['defaultFinish'],
+              })
+            }
+            className={inputClass}
+          >
+            <option value="matte">Lab Matte</option>
+            <option value="titanium">Titanium</option>
+            <option value="wireframe">Wireframe</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="m3d-linked" className={labelClass}>Linked Project (optional)</label>
+          <select
+            id="m3d-linked"
+            value={form.linkedProjectId}
+            onChange={(e) => setForm({ ...form, linkedProjectId: e.target.value })}
+            className={inputClass}
+          >
+            <option value="">None</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="m3d-tools" className={labelClass}>Software / Tools (optional)</label>
+          <input
+            id="m3d-tools"
+            maxLength={LIMITS.model3d.tools}
+            value={form.tools}
+            onChange={(e) => setForm({ ...form, tools: e.target.value })}
+            placeholder="Blender, Substance Painter, Three.js"
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className={labelClass + ' mb-0'}>
+              {form.sourceType === 'image-only' ? 'Render Image' : 'Thumbnail Preview (optional)'}
+            </label>
+            {form.thumbnailSrc && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ ...form, thumbnailSrc: '' });
+                  setThumbInfo('');
+                  setThumbError('');
+                }}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-subtle hover:text-[#b91c1c] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Remove</span>
+              </button>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              void handleThumbFile(e.dataTransfer.files?.[0]);
+            }}
+            className={`p-4 rounded-xl border border-dashed transition-colors flex flex-col sm:flex-row gap-4 items-start sm:items-center ${
+              dragActive ? 'border-cobalt bg-cobalt/5' : 'border-hairline-strong bg-canvas'
+            }`}
+          >
+            <div className="w-full sm:w-44 aspect-[16/10] shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface-muted flex items-center justify-center">
+              {form.thumbnailSrc ? (
+                <img
+                  src={resolveAssetUrl(form.thumbnailSrc)}
+                  alt={form.title || '3D model thumbnail'}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-1 text-ink-subtle">
+                  <ImageIcon className="w-5 h-5" aria-hidden="true" />
+                  <span className="text-[11px]">No thumbnail</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  id="m3d-img-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => void handleThumbFile(e.target.files?.[0])}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingThumb}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {uploadingThumb
+                      ? 'Optimizing...'
+                      : form.thumbnailSrc
+                        ? 'Replace Image'
+                        : 'Upload Image'}
+                  </span>
+                </button>
+                <span className="text-[12px] text-ink-subtle">or drag &amp; drop</span>
+              </div>
+              {thumbInfo ? (
+                <p className="text-[12px] text-cobalt font-medium tabular-nums">{thumbInfo}</p>
+              ) : hasUploadedThumb ? (
+                <p className="text-[12px] text-ink-muted">Custom uploaded image stored in your database.</p>
+              ) : (
+                <p className="text-[12px] text-ink-subtle">
+                  Shown in the 3D model switcher cards on the Projects page.
+                </p>
+              )}
+              {thumbError && (
+                <p role="alert" className="text-[12px] font-medium text-[#b91c1c]">
+                  {thumbError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <input
+            aria-label="Thumbnail image URL or path"
+            maxLength={LIMITS.model3d.thumbnailSrc}
+            value={hasUploadedThumb ? '' : form.thumbnailSrc}
+            placeholder={hasUploadedThumb ? 'Using uploaded file (paste URL to replace)' : 'Or paste render image URL...'}
+            onChange={(e) => {
+              setThumbInfo('');
+              setThumbError('');
+              setForm({ ...form, thumbnailSrc: e.target.value });
+            }}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="m3d-desc" className={labelClass}>Description / Notes (optional)</label>
+          <textarea
+            id="m3d-desc"
+            rows={3}
+            maxLength={LIMITS.model3d.description}
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            placeholder="Polycount, texturing workflow, lighting notes, or rig features..."
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {error && <p className="text-[13px] font-medium text-[#b91c1c]">{error}</p>}
+
+      <div className="pt-4 border-t border-hairline flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 text-sm font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || uploadingThumb}
+          className="px-5 py-2 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : isNew ? 'Add 3D Model' : 'Save Changes'}
         </button>
       </div>
     </form>

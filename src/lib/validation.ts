@@ -70,6 +70,17 @@ export const LIMITS = {
     topic: 80,
     message: 2500,
   },
+  model3d: {
+    title: 120,
+    subtitle: 180,
+    description: 1200,
+    tools: 200,
+    year: 12,
+    modelUrl: 500,
+    thumbnailSrc: 500,
+    thumbnailDataUrlMax: 450_000,
+    linkedProjectId: 128,
+  },
 } as const;
 
 export const IMAGE_DATA_URL_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;

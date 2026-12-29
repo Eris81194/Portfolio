@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Archive,
   BookOpen,
+  Box,
   Briefcase,
   Check,
   Database,
@@ -20,6 +21,7 @@ import { Link } from 'react-router-dom';
 import {
   CapabilityEditorForm,
   ExperienceEditorForm,
+  Model3DEditorForm,
   ProfileEditorForm,
   ProjectEditorForm,
   PublicationEditorForm,
@@ -28,15 +30,17 @@ import {
   usePortfolio,
   type ManagedCapability,
   type ManagedExperience,
+  type ManagedModel3D,
   type ManagedProject,
   type ManagedPublication,
 } from '../context/PortfolioContext';
 import { resolveAssetUrl } from '../lib/assetUrl';
 
-type DashboardTab = 'profile' | 'projects' | 'publications' | 'about' | 'inbox';
+type DashboardTab = 'profile' | 'projects' | 'models3d' | 'publications' | 'about' | 'inbox';
 
 const TABS: Array<{ id: DashboardTab; label: string; icon: typeof User }> = [
   { id: 'projects', label: 'Projects', icon: FolderKanban },
+  { id: 'models3d', label: '3D Models', icon: Box },
   { id: 'publications', label: 'Publications', icon: BookOpen },
   { id: 'profile', label: 'Profile & Hero', icon: User },
   { id: 'about', label: 'Skills & Timeline', icon: Briefcase },
@@ -47,6 +51,7 @@ export function DashboardPage() {
   const {
     profile,
     projects,
+    models3d,
     publications,
     capabilities,
     experience,
@@ -61,6 +66,8 @@ export function DashboardPage() {
     saveProfile,
     upsertProject,
     deleteProject,
+    upsertModel3D,
+    deleteModel3D,
     upsertPublication,
     deletePublication,
     upsertCapability,
@@ -78,6 +85,7 @@ export function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [editingProject, setEditingProject] = useState<{ item: ManagedProject; isNew: boolean } | null>(null);
+  const [editingModel3D, setEditingModel3D] = useState<{ item: ManagedModel3D; isNew: boolean } | null>(null);
   const [editingPub, setEditingPub] = useState<{ item: ManagedPublication; isNew: boolean } | null>(null);
   const [editingCap, setEditingCap] = useState<{ item: ManagedCapability; isNew: boolean } | null>(null);
   const [editingExp, setEditingExp] = useState<{ item: ManagedExperience; isNew: boolean } | null>(null);
@@ -193,6 +201,12 @@ export function DashboardPage() {
       p.category.toLowerCase().includes(normalizedQuery) ||
       p.context.toLowerCase().includes(normalizedQuery)
   );
+  const filteredModels3D = models3d.filter(
+    (m) =>
+      m.title.toLowerCase().includes(normalizedQuery) ||
+      m.tools.toLowerCase().includes(normalizedQuery) ||
+      m.sourceType.toLowerCase().includes(normalizedQuery)
+  );
   const filteredPubs = publications.filter(
     (p) =>
       p.title.toLowerCase().includes(normalizedQuery) ||
@@ -203,6 +217,21 @@ export function DashboardPage() {
     (inq) => inboxFilter === 'all' || inq.status === inboxFilter
   );
   const unreadCount = inquiries.filter((i) => i.status === 'new').length;
+
+  const newModel3DTemplate = (): ManagedModel3D => ({
+    id: '',
+    title: '',
+    subtitle: '',
+    description: '',
+    tools: '',
+    year: String(new Date().getFullYear()),
+    sourceType: 'glb-url',
+    modelUrl: '',
+    thumbnailSrc: '',
+    defaultFinish: 'matte',
+    linkedProjectId: '',
+    order: models3d.length,
+  });
 
   const newProjectTemplate = (): ManagedProject => ({
     id: '',
@@ -317,6 +346,7 @@ export function DashboardPage() {
                   onClick={() => {
                     setActiveTab(tab.id);
                     setEditingProject(null);
+                    setEditingModel3D(null);
                     setEditingPub(null);
                     setSearchQuery('');
                   }}
@@ -441,6 +471,114 @@ export function DashboardPage() {
                     {filteredProjects.length === 0 && (
                       <p className="py-10 text-center text-[14px] text-ink-subtle">
                         No projects match your search.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+            {/* 3D MODELS TAB */}
+            {activeTab === 'models3d' &&
+              (editingModel3D ? (
+                <Model3DEditorForm
+                  initial={editingModel3D.item}
+                  isNew={editingModel3D.isNew}
+                  projects={projects}
+                  onCancel={() => setEditingModel3D(null)}
+                  onSave={upsertModel3D}
+                />
+              ) : (
+                <div className="space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="relative flex-1 max-w-sm">
+                      <Search
+                        className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search 3D models..."
+                        className="w-full pl-9 pr-3 py-2 text-[13px] bg-canvas border border-hairline rounded-lg focus:outline-none focus:border-cobalt"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingModel3D({ item: newModel3DTemplate(), isNew: true })
+                      }
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" aria-hidden="true" />
+                      <span>New 3D Model</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-hairline border-t border-b border-hairline">
+                    {filteredModels3D.map((model) => (
+                      <div
+                        key={model.id}
+                        className="py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="w-16 aspect-[16/10] shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-muted flex items-center justify-center">
+                            {model.thumbnailSrc ? (
+                              <img
+                                src={resolveAssetUrl(model.thumbnailSrc)}
+                                alt={model.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <Box className="w-4 h-4 text-ink-subtle" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-display text-[15px] font-semibold text-ink truncate">
+                              {model.title}
+                            </p>
+                            <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                              {model.year} ·{' '}
+                              {model.sourceType === 'optical-rig'
+                                ? 'Interactive Rig'
+                                : model.sourceType === 'glb-url'
+                                  ? 'GLB/GLTF Model'
+                                  : 'Render Preview'}
+                              {model.tools ? ` · ${model.tools}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Link
+                            to="/work"
+                            aria-label={`View ${model.title} on Projects page`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-muted transition-colors"
+                          >
+                            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => setEditingModel3D({ item: model, isNew: false })}
+                            aria-label={`Edit ${model.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteModel3D(model.id)}
+                            aria-label={`Delete ${model.title}`}
+                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {filteredModels3D.length === 0 && (
+                      <p className="py-10 text-center text-[14px] text-ink-subtle">
+                        No 3D models yet. Add your first .glb/.gltf model or render preview above.
                       </p>
                     )}
                   </div>

@@ -3,7 +3,9 @@ import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildOpticalRig, type RigFinish } from '../three/buildOpticalRig';
+import { EditorialImage } from './EditorialImage';
 
 type CameraPreset = 'iso' | 'top' | 'side' | 'reset';
 
@@ -11,6 +13,10 @@ interface OpticalRigViewerProps {
   title?: string;
   subtitle?: string;
   heightClass?: string;
+  sourceType?: 'optical-rig' | 'glb-url' | 'image-only';
+  modelUrl?: string;
+  thumbnailSrc?: string;
+  defaultFinish?: RigFinish;
 }
 
 const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; target: [number, number, number] }> = {
@@ -49,19 +55,31 @@ export function OpticalRigViewer({
   title = 'Lumina Optical Rig · Interactive 3D Model',
   subtitle = 'Procedural multi-part prototype · Drag to orbit, scroll to zoom',
   heightClass = 'h-[480px] md:h-[560px]',
+  sourceType = 'optical-rig',
+  modelUrl = '',
+  thumbnailSrc = '',
+  defaultFinish = 'matte',
 }: OpticalRigViewerProps) {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const [explode, setExplode] = useState(0);
-  const [finish, setFinish] = useState<RigFinish>('matte');
+  const [finish, setFinish] = useState<RigFinish>(defaultFinish);
   const [activePreset, setActivePreset] = useState<CameraPreset>('iso');
   const [controlsOpen, setControlsOpen] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+  const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [loadError, setLoadError] = useState('');
 
   // Mutable refs so React UI changes never tear down WebGLRenderer
   const targetExplodeRef = useRef(0);
-  const finishRef = useRef<RigFinish>('matte');
+  const finishRef = useRef<RigFinish>(defaultFinish);
   const requestRenderRef = useRef<() => void>(() => {});
   const startPresetTransitionRef = useRef<(preset: CameraPreset) => void>(() => {});
+
+  useEffect(() => {
+    setFinish(defaultFinish);
+    setExplode(0);
+    setActivePreset('iso');
+  }, [defaultFinish, sourceType, modelUrl]);
 
   useEffect(() => {
     targetExplodeRef.current = explode;
@@ -85,6 +103,7 @@ export function OpticalRigViewer({
   }, []);
 
   useEffect(() => {
+    if (sourceType === 'image-only') return;
     const mount = canvasMountRef.current;
     if (!mount) return;
 
@@ -177,14 +196,80 @@ export function OpticalRigViewer({
     floorMesh.receiveShadow = !isSoftwareGl;
     scene.add(floorMesh);
 
-    // Composite procedural optical rig model
-    const maxAniso = renderer.capabilities.getMaxAnisotropy();
-    const rig = buildOpticalRig(isSoftwareGl, maxAniso);
-    scene.add(rig.root);
-    rig.applyFinish(finishRef.current);
+    const isProceduralRig = sourceType === 'optical-rig' || !modelUrl.trim();
+    let rig: ReturnType<typeof buildOpticalRig> | null = null;
+    let gltfRoot: THREE.Object3D | null = null;
+    let gltfWireframeApplied = false;
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
+    const applyGltfFinish = (nextFinish: RigFinish) => {
+      if (!gltfRoot) return;
+      const useWireframe = nextFinish === 'wireframe';
+      gltfRoot.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((mat) => {
+            if ('wireframe' in mat) {
+              (mat as THREE.MeshStandardMaterial).wireframe = useWireframe;
+            }
+          });
+        }
+      });
+      gltfWireframeApplied = useWireframe;
+    };
+
+    if (isProceduralRig) {
+      setLoadStatus('idle');
+      setLoadError('');
+      const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      rig = buildOpticalRig(isSoftwareGl, maxAniso);
+      scene.add(rig.root);
+      rig.applyFinish(finishRef.current);
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+    } else {
+      setLoadStatus('loading');
+      setLoadError('');
+      const loader = new GLTFLoader();
+      loader.load(
+        modelUrl.trim(),
+        (gltf) => {
+          if (disposed) return;
+          const root = gltf.scene;
+          const box = new THREE.Box3().setFromObject(root);
+          const size = box.getSize(new THREE.Vector3());
+          const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+          const scale = 2.8 / maxDim;
+          root.scale.setScalar(scale);
+
+          const scaledBox = new THREE.Box3().setFromObject(root);
+          const center = scaledBox.getCenter(new THREE.Vector3());
+          root.position.x -= center.x;
+          root.position.z -= center.z;
+          root.position.y -= scaledBox.min.y;
+
+          root.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              const mesh = child as THREE.Mesh;
+              mesh.castShadow = !isSoftwareGl;
+              mesh.receiveShadow = !isSoftwareGl;
+            }
+          });
+
+          gltfRoot = root;
+          scene.add(root);
+          applyGltfFinish(finishRef.current);
+          setLoadStatus('idle');
+          requestRender();
+        },
+        undefined,
+        () => {
+          if (disposed) return;
+          setLoadStatus('error');
+          setLoadError('Could not load this 3D model URL. Ensure it is a direct CORS-enabled .glb or .gltf file.');
+        }
+      );
     }
 
     // Coalesced on-demand rendering + software WebGL afterDraw pacing
@@ -233,21 +318,25 @@ export function OpticalRigViewer({
         lastTickMs = now;
 
         // Sync finish changes without recreating scene
-        if (appliedFinish !== finishRef.current) {
+        if (rig && appliedFinish !== finishRef.current) {
           appliedFinish = finishRef.current;
           rig.applyFinish(appliedFinish);
+        } else if (gltfRoot && gltfWireframeApplied !== (finishRef.current === 'wireframe')) {
+          applyGltfFinish(finishRef.current);
         }
 
-        // Smoothly damp exploded view separation
+        // Smoothly damp exploded view separation (procedural rig only)
         const targetExplode = targetExplodeRef.current;
         let needsAnotherFrame = false;
-        if (Math.abs(currentExplode - targetExplode) > 0.002) {
-          currentExplode = THREE.MathUtils.damp(currentExplode, targetExplode, 9, delta);
-          rig.setExplode(currentExplode);
-          needsAnotherFrame = true;
-        } else if (currentExplode !== targetExplode) {
-          currentExplode = targetExplode;
-          rig.setExplode(currentExplode);
+        if (rig) {
+          if (Math.abs(currentExplode - targetExplode) > 0.002) {
+            currentExplode = THREE.MathUtils.damp(currentExplode, targetExplode, 9, delta);
+            rig.setExplode(currentExplode);
+            needsAnotherFrame = true;
+          } else if (currentExplode !== targetExplode) {
+            currentExplode = targetExplode;
+            rig.setExplode(currentExplode);
+          }
         }
 
         // Smoothly damp camera preset transitions
@@ -329,7 +418,17 @@ export function OpticalRigViewer({
       controls.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
-      rig.dispose();
+      rig?.dispose();
+      if (gltfRoot) {
+        gltfRoot.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.geometry?.dispose();
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            mats.forEach((m) => m.dispose());
+          }
+        });
+      }
       floorGeo.dispose();
       floorMat.dispose();
       envTarget.dispose();
@@ -338,17 +437,42 @@ export function OpticalRigViewer({
         mount.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [sourceType, modelUrl]);
 
   const handlePresetClick = (preset: CameraPreset) => {
     setActivePreset(preset);
     if (preset === 'reset') {
       setExplode(0);
-      setFinish('matte');
+      setFinish(defaultFinish);
       setActivePreset('iso');
     }
     startPresetTransitionRef.current(preset);
   };
+
+  if (sourceType === 'image-only') {
+    return (
+      <div
+        className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-hairline bg-surface-muted`}
+      >
+        <EditorialImage
+          src={thumbnailSrc}
+          alt={title}
+          fallbackTitle={title}
+          fallbackMeta="3D Render Preview"
+          priority
+          className="w-full h-full object-cover"
+        />
+        <div className="pointer-events-none absolute top-4 left-4 z-10 px-3.5 py-2 rounded-lg bg-[#f7f7f5]/92 border border-hairline">
+          <p className="font-display text-sm font-semibold text-ink leading-tight">{title}</p>
+          {subtitle && (
+            <p className="text-[12px] text-ink-subtle leading-tight mt-0.5">{subtitle}</p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const isProceduralView = sourceType === 'optical-rig' || !modelUrl.trim();
 
   return (
     <div
@@ -371,10 +495,27 @@ export function OpticalRigViewer({
         </div>
       )}
 
+      {/* GLTF loading / error overlay */}
+      {!contextLost && loadStatus === 'loading' && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#eceee9]/75">
+          <p className="text-sm font-medium text-ink-muted">Loading 3D model...</p>
+        </div>
+      )}
+      {!contextLost && loadStatus === 'error' && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#eceee9] p-8 text-center">
+          <div className="space-y-2 max-w-sm">
+            <p className="font-display text-lg font-semibold text-ink">Unable to load 3D file</p>
+            <p className="text-sm text-ink-muted">{loadError}</p>
+          </div>
+        </div>
+      )}
+
       {/* Minimal top-left semantic label (no backdrop-blur over WebGL) */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 px-3.5 py-2 rounded-lg bg-[#f7f7f5]/92 border border-hairline">
         <p className="font-display text-sm font-semibold text-ink leading-tight">{title}</p>
-        <p className="text-[12px] text-ink-subtle leading-tight mt-0.5">{subtitle}</p>
+        {subtitle && (
+          <p className="text-[12px] text-ink-subtle leading-tight mt-0.5">{subtitle}</p>
+        )}
       </div>
 
       {/* Collapsible unified bottom control dock (zero side panels, no backdrop-blur) */}
@@ -400,39 +541,53 @@ export function OpticalRigViewer({
 
         {controlsOpen && (
           <div className="flex flex-wrap md:flex-nowrap items-center justify-center gap-x-5 gap-y-2.5 px-4 py-2.5 rounded-xl bg-[#f7f7f5]/95 border border-hairline shadow-sm">
-            {/* Exploded slider */}
-            <label className="flex items-center gap-2.5 text-[12px] font-medium text-ink whitespace-nowrap">
-              <span className="text-ink-subtle">Explode</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={explode}
-                onChange={(e) => setExplode(parseFloat(e.target.value))}
-                aria-label="Exploded view separation"
-                className="w-24 accent-[#1d4ed8] cursor-pointer"
-              />
-            </label>
+            {/* Exploded slider (procedural rig only) */}
+            {isProceduralView && (
+              <>
+                <label className="flex items-center gap-2.5 text-[12px] font-medium text-ink whitespace-nowrap">
+                  <span className="text-ink-subtle">Explode</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={explode}
+                    onChange={(e) => setExplode(parseFloat(e.target.value))}
+                    aria-label="Exploded view separation"
+                    className="w-24 accent-[#1d4ed8] cursor-pointer"
+                  />
+                </label>
 
-            <span className="hidden md:block h-4 w-px bg-hairline" aria-hidden="true" />
+                <span className="hidden md:block h-4 w-px bg-hairline" aria-hidden="true" />
+              </>
+            )}
 
             {/* Finish swatches */}
             <div className="flex items-center gap-1" role="group" aria-label="Material finish">
-              {FINISH_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFinish(opt.id)}
-                  className={`px-2.5 py-1 text-[12px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    finish === opt.id
-                      ? 'bg-ink text-white'
-                      : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+              {(isProceduralView
+                ? FINISH_OPTIONS
+                : [
+                    { id: 'matte' as RigFinish, label: 'Shaded' },
+                    { id: 'wireframe' as RigFinish, label: 'Wireframe' },
+                  ]
+              ).map((opt) => {
+                const isSelected =
+                  opt.id === 'wireframe' ? finish === 'wireframe' : finish !== 'wireframe';
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFinish(opt.id)}
+                    className={`px-2.5 py-1 text-[12px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      (isProceduralView ? finish === opt.id : isSelected)
+                        ? 'bg-ink text-white'
+                        : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
 
             <span className="hidden md:block h-4 w-px bg-hairline" aria-hidden="true" />
