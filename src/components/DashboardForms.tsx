@@ -1,5 +1,5 @@
-import { type FormEvent, useState } from 'react';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { type ChangeEvent, type DragEvent, type FormEvent, useRef, useState } from 'react';
+import { ArrowLeft, Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-react';
 import type {
   ManagedCapability,
   ManagedExperience,
@@ -8,6 +8,8 @@ import type {
   SiteProfileData,
 } from '../context/PortfolioContext';
 import type { ProjectCategory, PublicationType } from '../data/portfolio';
+import { resolveAssetUrl } from '../lib/assetUrl';
+import { isImageDataUrl, processThumbnailUpload } from '../lib/imageUpload';
 import { LIMITS } from '../lib/validation';
 
 const BUNDLED_IMAGE_PRESETS = [
@@ -351,6 +353,47 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
   const [stackText, setStackText] = useState(initial.stack.join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const [thumbInfo, setThumbInfo] = useState('');
+  const [thumbError, setThumbError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasUploadedThumb = isImageDataUrl(form.imageSrc);
+
+  const handleThumbnailFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingThumb(true);
+    setThumbError('');
+    setThumbInfo('');
+    try {
+      const processed = await processThumbnailUpload(file);
+      setForm((prev) => ({
+        ...prev,
+        visualType: 'photo',
+        imageSrc: processed.dataUrl,
+        imageAlt: prev.imageAlt?.trim() ? prev.imageAlt : `${prev.title || 'Project'} thumbnail`,
+      }));
+      setThumbInfo(`Uploaded (${processed.width}×${processed.height} · ~${processed.approxKb} KB)`);
+    } catch (err) {
+      setThumbError(err instanceof Error ? err.message : 'Failed to process image.');
+    } finally {
+      setUploadingThumb(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    void handleThumbnailFile(e.target.files?.[0]);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    void handleThumbnailFile(e.dataTransfer.files?.[0]);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -388,7 +431,7 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label htmlFor="proj-title" className={labelClass}>Title</label>
+          <label htmlFor="proj-title" className={labelClass}>Title *</label>
           <input
             id="proj-title"
             required
@@ -399,10 +442,9 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div>
-          <label htmlFor="proj-context" className={labelClass}>Context / Lab / Engine</label>
+          <label htmlFor="proj-context" className={labelClass}>Context / Lab / Engine (optional)</label>
           <input
             id="proj-context"
-            required
             maxLength={LIMITS.project.context}
             value={form.context}
             onChange={(e) => setForm({ ...form, context: e.target.value })}
@@ -410,7 +452,7 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div>
-          <label htmlFor="proj-category" className={labelClass}>Category</label>
+          <label htmlFor="proj-category" className={labelClass}>Category *</label>
           <select
             id="proj-category"
             value={form.category}
@@ -424,7 +466,7 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="proj-year" className={labelClass}>Year</label>
+            <label htmlFor="proj-year" className={labelClass}>Year *</label>
             <input
               id="proj-year"
               required
@@ -447,10 +489,9 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           </div>
         </div>
         <div>
-          <label htmlFor="proj-role" className={labelClass}>Your Role</label>
+          <label htmlFor="proj-role" className={labelClass}>Your Role (optional)</label>
           <input
             id="proj-role"
-            required
             maxLength={LIMITS.project.role}
             value={form.role}
             onChange={(e) => setForm({ ...form, role: e.target.value })}
@@ -458,10 +499,9 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div>
-          <label htmlFor="proj-timeline" className={labelClass}>Duration</label>
+          <label htmlFor="proj-timeline" className={labelClass}>Duration (optional)</label>
           <input
             id="proj-timeline"
-            required
             maxLength={LIMITS.project.timeline}
             value={form.timeline}
             onChange={(e) => setForm({ ...form, timeline: e.target.value })}
@@ -469,7 +509,7 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-stack" className={labelClass}>Tools &amp; Stack (comma-separated)</label>
+          <label htmlFor="proj-stack" className={labelClass}>Tools &amp; Stack (optional, comma-separated)</label>
           <input
             id="proj-stack"
             value={stackText}
@@ -479,11 +519,10 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-summary" className={labelClass}>Card Summary</label>
+          <label htmlFor="proj-summary" className={labelClass}>Card Summary (optional — defaults to Overview)</label>
           <textarea
             id="proj-summary"
             rows={2}
-            required
             maxLength={LIMITS.project.summary}
             value={form.summary}
             onChange={(e) => setForm({ ...form, summary: e.target.value })}
@@ -515,33 +554,146 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
             <span>Mark as Featured</span>
           </label>
         </div>
-        <div>
-          <label htmlFor="proj-img" className={labelClass}>Image URL or Path</label>
-          <input
-            id="proj-img"
-            maxLength={LIMITS.project.imageSrc}
-            value={form.imageSrc ?? ''}
-            onChange={(e) => setForm({ ...form, imageSrc: e.target.value })}
-            className={inputClass}
-          />
-        </div>
-        <div>
-          <label htmlFor="proj-img-preset" className={labelClass}>Or Choose Bundled Render</label>
-          <select
-            id="proj-img-preset"
-            value=""
-            onChange={(e) => {
-              if (e.target.value) setForm({ ...form, imageSrc: e.target.value });
+        <div className="md:col-span-2 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className={labelClass + ' mb-0'}>Thumbnail Image</label>
+            {form.imageSrc && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ ...form, imageSrc: '' });
+                  setThumbInfo('');
+                  setThumbError('');
+                }}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-subtle hover:text-[#b91c1c] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Remove</span>
+              </button>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
             }}
-            className={inputClass}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={handleDrop}
+            className={`p-4 rounded-xl border border-dashed transition-colors flex flex-col sm:flex-row gap-4 items-start sm:items-center ${
+              dragActive
+                ? 'border-cobalt bg-cobalt/5'
+                : 'border-hairline-strong bg-canvas'
+            }`}
           >
-            <option value="">Select preset...</option>
-            {BUNDLED_IMAGE_PRESETS.map((preset) => (
-              <option key={preset.path} value={preset.path}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
+            <div className="w-full sm:w-44 aspect-[16/10] shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface-muted flex items-center justify-center">
+              {form.imageSrc ? (
+                <img
+                  src={resolveAssetUrl(form.imageSrc)}
+                  alt={form.imageAlt || `${form.title || 'Project'} preview`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-1 text-ink-subtle">
+                  <ImageIcon className="w-5 h-5" aria-hidden="true" />
+                  <span className="text-[11px]">No thumbnail</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  id="proj-img-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingThumb}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {uploadingThumb
+                      ? 'Optimizing...'
+                      : form.imageSrc
+                        ? 'Replace Thumbnail'
+                        : 'Upload Thumbnail'}
+                  </span>
+                </button>
+                <span className="text-[12px] text-ink-subtle">
+                  or drag &amp; drop JPG, PNG, WebP
+                </span>
+              </div>
+
+              {thumbInfo ? (
+                <p className="text-[12px] text-cobalt font-medium tabular-nums">{thumbInfo}</p>
+              ) : hasUploadedThumb ? (
+                <p className="text-[12px] text-ink-muted">
+                  Custom uploaded thumbnail stored in your database.
+                </p>
+              ) : (
+                <p className="text-[12px] text-ink-subtle">
+                  Automatically resized to max 960px and compressed for fast loading.
+                </p>
+              )}
+
+              {thumbError && (
+                <p role="alert" className="text-[12px] font-medium text-[#b91c1c]">
+                  {thumbError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label htmlFor="proj-img" className={labelClass}>
+                Or Paste Image URL / Path
+              </label>
+              <input
+                id="proj-img"
+                maxLength={LIMITS.project.imageSrc}
+                value={hasUploadedThumb ? '' : form.imageSrc ?? ''}
+                placeholder={hasUploadedThumb ? 'Using uploaded file (paste URL to replace)' : 'https://... or /src/assets/images/...'}
+                onChange={(e) => {
+                  setThumbInfo('');
+                  setThumbError('');
+                  setForm({ ...form, imageSrc: e.target.value });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="proj-img-preset" className={labelClass}>
+                Or Choose Bundled Render
+              </label>
+              <select
+                id="proj-img-preset"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setThumbInfo('');
+                    setThumbError('');
+                    setForm({ ...form, imageSrc: e.target.value });
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="">Select preset...</option>
+                {BUNDLED_IMAGE_PRESETS.map((preset) => (
+                  <option key={preset.path} value={preset.path}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
         <div className="md:col-span-2">
           <label htmlFor="proj-alt" className={labelClass}>Image Alt Text</label>
@@ -586,7 +738,7 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-overview" className={labelClass}>Overview</label>
+          <label htmlFor="proj-overview" className={labelClass}>Overview *</label>
           <textarea
             id="proj-overview"
             rows={3}
@@ -598,11 +750,10 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-tech" className={labelClass}>Technical Breakdown</label>
+          <label htmlFor="proj-tech" className={labelClass}>Technical Breakdown (optional)</label>
           <textarea
             id="proj-tech"
             rows={3}
-            required
             maxLength={LIMITS.project.technicalDetails}
             value={form.technicalDetails}
             onChange={(e) => setForm({ ...form, technicalDetails: e.target.value })}
@@ -610,11 +761,10 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-approach" className={labelClass}>Process</label>
+          <label htmlFor="proj-approach" className={labelClass}>Process (optional)</label>
           <textarea
             id="proj-approach"
             rows={3}
-            required
             maxLength={LIMITS.project.approach}
             value={form.approach}
             onChange={(e) => setForm({ ...form, approach: e.target.value })}
@@ -622,11 +772,10 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div className="md:col-span-2">
-          <label htmlFor="proj-result" className={labelClass}>Outcome</label>
+          <label htmlFor="proj-result" className={labelClass}>Outcome (optional)</label>
           <textarea
             id="proj-result"
             rows={3}
-            required
             maxLength={LIMITS.project.result}
             value={form.result}
             onChange={(e) => setForm({ ...form, result: e.target.value })}

@@ -463,8 +463,8 @@ export function ContactDrawer({ open, defaultSubject = '', onClose }: ContactDra
               </h3>
               <p className="text-[15px] leading-[1.65] text-ink-muted">
                 Thank you, {name}. Your message about{' '}
-                <span className="text-ink font-medium">{scope}</span> has been saved to the private
-                dashboard inbox. For urgent follow-ups, email{' '}
+                <span className="text-ink font-medium">{scope}</span> has been received privately.
+                For urgent follow-ups, email{' '}
                 <a
                   href={`mailto:${profile.email}`}
                   className="text-cobalt underline underline-offset-4 hover:text-cobalt-hover"

@@ -29,6 +29,7 @@ export const LIMITS = {
     stackItem: 60,
     summary: 400,
     imageSrc: 500,
+    imageDataUrlMax: 450_000,
     imageAlt: 300,
     outcomeMetric: 80,
     outcomeContext: 200,
@@ -71,8 +72,22 @@ export const LIMITS = {
   },
 } as const;
 
+export const IMAGE_DATA_URL_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export function clip(value: string, max: number): string {
   return value.trim().slice(0, max);
+}
+
+export function normalizeProjectImageSrc(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:image/')) {
+    if (trimmed.length > LIMITS.project.imageDataUrlMax || !IMAGE_DATA_URL_PATTERN.test(trimmed)) {
+      throw new Error('Uploaded thumbnail must be a valid JPEG, PNG, or WebP image under 450 KB.');
+    }
+    return trimmed;
+  }
+  return trimmed.slice(0, LIMITS.project.imageSrc);
 }
 
 export function slugifyId(input: string, fallbackPrefix = 'item'): string {

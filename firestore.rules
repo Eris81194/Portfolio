@@ -89,24 +89,27 @@ service cloud.firestore {
           'approach', 'result', 'repoUrl', 'order', 'ownerId', 'createdAt', 'updatedAt'
         ])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
-        && data.context is string && data.context.size() >= 1 && data.context.size() <= 140
+        && data.context is string && data.context.size() <= 140
         && data.category in ['Unity', 'Shaders', 'VR & Lab']
         && data.year is string && data.year.size() >= 4 && data.year.size() <= 12
-        && data.timeline is string && data.timeline.size() >= 1 && data.timeline.size() <= 60
-        && data.role is string && data.role.size() >= 1 && data.role.size() <= 120
+        && data.timeline is string && data.timeline.size() <= 60
+        && data.role is string && data.role.size() <= 120
         && data.stack is list && data.stack.size() <= 12
         && (data.stack.size() == 0 || (data.stack[0] is string && data.stack[0].size() <= 60))
-        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.summary is string && data.summary.size() <= 400
         && data.featured is bool
         && data.visualType in ['photo', 'specimen']
-        && data.imageSrc is string && data.imageSrc.size() <= 500
+        && data.imageSrc is string && (
+          data.imageSrc.size() <= 500 ||
+          (data.imageSrc.size() <= 450000 && data.imageSrc.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        )
         && data.imageAlt is string && data.imageAlt.size() <= 300
         && data.outcomeMetric is string && data.outcomeMetric.size() <= 80
         && data.outcomeContext is string && data.outcomeContext.size() <= 200
         && data.overview is string && data.overview.size() >= 1 && data.overview.size() <= 2000
-        && data.technicalDetails is string && data.technicalDetails.size() >= 1 && data.technicalDetails.size() <= 2000
-        && data.approach is string && data.approach.size() >= 1 && data.approach.size() <= 2000
-        && data.result is string && data.result.size() >= 1 && data.result.size() <= 2000
+        && data.technicalDetails is string && data.technicalDetails.size() <= 2000
+        && data.approach is string && data.approach.size() <= 2000
+        && data.result is string && data.result.size() <= 2000
         && data.repoUrl is string && data.repoUrl.size() <= 500
         && data.order is number
         && data.ownerId is string && isValidId(data.ownerId)

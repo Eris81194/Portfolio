@@ -7,6 +7,7 @@ import {
   Database,
   ExternalLink,
   FolderKanban,
+  Image as ImageIcon,
   Inbox,
   LogOut,
   Pencil,
@@ -30,7 +31,7 @@ import {
   type ManagedProject,
   type ManagedPublication,
 } from '../context/PortfolioContext';
-import { OWNER_ADMIN_EMAIL } from '../lib/firebase';
+import { resolveAssetUrl } from '../lib/assetUrl';
 
 type DashboardTab = 'profile' | 'projects' | 'publications' | 'about' | 'inbox';
 
@@ -115,28 +116,26 @@ export function DashboardPage() {
     );
   }
 
-  // Signed-out gate
+  // Signed-out gate — minimal prompt without exposing owner details
   if (!user) {
     return (
-      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-20 md:py-28">
-        <div className="max-w-lg mx-auto p-8 md:p-10 rounded-2xl border border-hairline bg-surface space-y-6">
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-24 md:py-32">
+        <div className="max-w-sm mx-auto p-8 rounded-2xl border border-hairline bg-surface space-y-6 text-center">
           <div className="space-y-2">
-            <p className="text-[13px] font-medium text-ink-subtle">Owner Access</p>
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink">
-              Portfolio Dashboard
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">
+              Sign in
             </h1>
-            <p className="text-[15px] leading-[1.65] text-ink-muted">
-              Sign in with Google to add or edit Unity projects, school lab publications, hero
-              copy, and read incoming inquiries.
+            <p className="text-[14px] leading-[1.6] text-ink-muted">
+              This area is private.
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleSignIn}
-            className="w-full py-3 px-5 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover transition-colors cursor-pointer"
+            className="w-full py-2.5 px-5 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover transition-colors cursor-pointer"
           >
-            Sign in with Google
+            Continue with Google
           </button>
 
           {authError && (
@@ -145,28 +144,29 @@ export function DashboardPage() {
             </p>
           )}
 
-          <p className="text-[12px] text-ink-subtle pt-4 border-t border-hairline leading-relaxed">
-            Editing is restricted to the verified portfolio owner account ({OWNER_ADMIN_EMAIL}).
-            Public visitors can browse the live site without signing in.
-          </p>
+          <Link
+            to="/"
+            className="inline-block text-[13px] text-ink-subtle hover:text-ink transition-colors"
+          >
+            Return home
+          </Link>
         </div>
       </div>
     );
   }
 
-  // Authenticated non-admin notice
+  // Authenticated non-admin — hide dashboard completely
   if (!isAdmin) {
     return (
-      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-20 md:py-28">
-        <div className="max-w-lg mx-auto p-8 md:p-10 rounded-2xl border border-hairline bg-surface space-y-5">
+      <div className="mx-auto max-w-[1200px] px-6 md:px-10 py-24 md:py-32">
+        <div className="max-w-sm mx-auto p-8 rounded-2xl border border-hairline bg-surface space-y-5 text-center">
           <h1 className="font-display text-2xl font-semibold text-ink">
-            Read-only account
+            Access restricted
           </h1>
-          <p className="text-[15px] leading-[1.65] text-ink-muted">
-            You are signed in as <span className="font-medium text-ink">{user.email}</span>.
-            Only the verified owner account can edit portfolio items or view private messages.
+          <p className="text-[14px] leading-[1.6] text-ink-muted">
+            Your account does not have permission to view this page.
           </p>
-          <div className="flex flex-wrap gap-3 pt-2">
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
             <button
               type="button"
               onClick={signOut}
@@ -207,16 +207,16 @@ export function DashboardPage() {
   const newProjectTemplate = (): ManagedProject => ({
     id: '',
     title: '',
-    context: 'Unity · Personal Project',
+    context: '',
     category: 'Unity',
     year: String(new Date().getFullYear()),
-    timeline: '6 weeks',
-    role: 'Developer',
-    stack: ['Unity 6', 'C#'],
+    timeline: '',
+    role: '',
+    stack: [],
     summary: '',
     featured: false,
     visualType: 'photo',
-    imageSrc: '/src/assets/images/unity_terrain_scene_1798381152798.jpg',
+    imageSrc: '',
     imageAlt: '',
     outcomeMetric: '',
     outcomeContext: '',
@@ -388,13 +388,27 @@ export function DashboardPage() {
                         key={project.id}
                         className="py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
                       >
-                        <div className="min-w-0">
-                          <p className="font-display text-[15px] font-semibold text-ink truncate">
-                            {project.title}
-                          </p>
-                          <p className="text-[12px] text-ink-subtle tabular-nums truncate">
-                            {project.category} · {project.year} · {project.context}
-                          </p>
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="w-16 aspect-[16/10] shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-muted flex items-center justify-center">
+                            {project.imageSrc ? (
+                              <img
+                                src={resolveAssetUrl(project.imageSrc)}
+                                alt={project.imageAlt || project.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <ImageIcon className="w-4 h-4 text-ink-subtle" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-display text-[15px] font-semibold text-ink truncate">
+                              {project.title}
+                            </p>
+                            <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                              {project.category} · {project.year}
+                              {project.context ? ` · ${project.context}` : ''}
+                            </p>
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">

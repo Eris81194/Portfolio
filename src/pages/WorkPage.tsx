@@ -125,8 +125,12 @@ export function WorkPage() {
                             <span>{project.category}</span>
                             <span aria-hidden="true">·</span>
                             <span>{project.year}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{project.context}</span>
+                            {project.context && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{project.context}</span>
+                              </>
+                            )}
                           </div>
                           <h3 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink">
                             <Link
@@ -136,17 +140,21 @@ export function WorkPage() {
                               {project.title}
                             </Link>
                           </h3>
-                          <p className="text-[15px] leading-[1.65] text-ink-muted max-w-[44ch]">
-                            {project.summary}
+                          <p className="text-[15px] leading-[1.65] text-ink-muted max-w-[44ch] line-clamp-3">
+                            {project.summary || project.overview}
                           </p>
                         </div>
 
                         <div className="flex items-center justify-between gap-4 pt-5 border-t border-hairline">
                           <div>
-                            <p className="font-display text-lg font-semibold text-ink tabular-nums">
-                              {project.outcomeMetric}
-                            </p>
-                            <p className="text-[12px] text-ink-subtle">{project.outcomeContext}</p>
+                            {project.outcomeMetric && (
+                              <p className="font-display text-lg font-semibold text-ink tabular-nums">
+                                {project.outcomeMetric}
+                              </p>
+                            )}
+                            {project.outcomeContext && (
+                              <p className="text-[12px] text-ink-subtle">{project.outcomeContext}</p>
+                            )}
                           </div>
                           <Link
                             to={`/work/${project.id}`}
@@ -203,8 +211,12 @@ export function WorkPage() {
                         <span>{project.category}</span>
                         <span aria-hidden="true">·</span>
                         <span>{project.year}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{project.context}</span>
+                        {project.context && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{project.context}</span>
+                          </>
+                        )}
                       </div>
 
                       <div className="flex items-start justify-between gap-4">
@@ -218,7 +230,7 @@ export function WorkPage() {
                       </div>
 
                       <p className="text-[14px] leading-[1.6] text-ink-muted line-clamp-2 max-w-[60ch]">
-                        {project.summary}
+                        {project.summary || project.overview}
                       </p>
                     </div>
                   </Link>

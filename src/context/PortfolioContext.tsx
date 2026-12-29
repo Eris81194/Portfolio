@@ -41,7 +41,7 @@ import {
   googleProvider,
   handleFirestoreError,
 } from '../lib/firebase';
-import { LIMITS, clip, slugifyId } from '../lib/validation';
+import { LIMITS, clip, normalizeProjectImageSrc, slugifyId } from '../lib/validation';
 
 export interface SiteProfileData {
   name: string;
@@ -404,7 +404,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           summary: clip(p.summary, LIMITS.project.summary),
           featured: Boolean(p.featured),
           visualType: p.visualType,
-          imageSrc: clip(p.imageSrc ?? '', LIMITS.project.imageSrc),
+          imageSrc: normalizeProjectImageSrc(p.imageSrc ?? ''),
           imageAlt: clip(p.imageAlt ?? '', LIMITS.project.imageAlt),
           outcomeMetric: clip(p.outcomeMetric, LIMITS.project.outcomeMetric),
           outcomeContext: clip(p.outcomeContext, LIMITS.project.outcomeContext),
@@ -531,7 +531,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       summary: clip(project.summary, LIMITS.project.summary),
       featured: Boolean(project.featured),
       visualType: project.visualType,
-      imageSrc: clip(project.imageSrc ?? '', LIMITS.project.imageSrc),
+      imageSrc: normalizeProjectImageSrc(project.imageSrc ?? ''),
       imageAlt: clip(project.imageAlt ?? '', LIMITS.project.imageAlt),
       outcomeMetric: clip(project.outcomeMetric, LIMITS.project.outcomeMetric),
       outcomeContext: clip(project.outcomeContext, LIMITS.project.outcomeContext),

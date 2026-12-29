@@ -34,7 +34,7 @@ function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-canvas text-ink">
       <ScrollToTop />
-      <Header onOpenContact={() => handleOpenContact()} />
+      <Header />
 
       <main className="flex-1">
         <Routes>

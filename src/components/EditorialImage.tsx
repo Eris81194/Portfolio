@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { resolveAssetUrl } from '../lib/assetUrl';
 
 interface EditorialImageProps {
   src?: string;
@@ -18,9 +19,14 @@ export function EditorialImage({
   className = 'w-full h-full object-cover',
   priority = false,
 }: EditorialImageProps) {
+  const resolvedSrc = resolveAssetUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         role="img"
@@ -42,7 +48,7 @@ export function EditorialImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : 'lazy'}

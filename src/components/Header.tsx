@@ -3,21 +3,19 @@ import { Menu, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { usePortfolio } from '../context/PortfolioContext';
 
-interface HeaderProps {
-  onOpenContact: () => void;
-}
-
-const NAV_LINKS = [
+const PUBLIC_NAV_LINKS = [
   { label: 'Home', to: '/', end: true },
   { label: 'Work', to: '/work', end: false },
   { label: 'Publications', to: '/publications', end: false },
   { label: 'About', to: '/about', end: false },
-  { label: 'Dashboard', to: '/dashboard', end: false },
 ];
 
-export function Header({ onOpenContact }: HeaderProps) {
-  const { profile } = usePortfolio();
+export function Header() {
+  const { profile, isAdmin } = usePortfolio();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const navLinks = isAdmin
+    ? [...PUBLIC_NAV_LINKS, { label: 'Dashboard', to: '/dashboard', end: false }]
+    : PUBLIC_NAV_LINKS;
 
   return (
     <header className="sticky top-0 z-40 w-full bg-canvas/95 border-b border-hairline">
@@ -31,12 +29,12 @@ export function Header({ onOpenContact }: HeaderProps) {
           {profile.name}
         </Link>
 
-        {/* Zone 2: 4 concise single-line text navigation links */}
+        {/* Zone 2: Navigation links aligned to the right */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-ink-muted"
+          className="hidden md:flex items-center gap-7 ml-auto text-sm font-medium text-ink-muted"
         >
-          {NAV_LINKS.map((item) => (
+          {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -54,30 +52,20 @@ export function Header({ onOpenContact }: HeaderProps) {
           ))}
         </nav>
 
-        {/* Zone 3: Single primary action button (+ mobile menu button on small screens) */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenContact}
-            className="px-4 py-2 text-sm font-medium text-white bg-ink rounded-lg transition-colors duration-150 hover:bg-cobalt whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
-          >
-            Contact
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileMenuOpen}
-            className="md:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg border border-hairline text-ink hover:border-hairline-strong transition-colors cursor-pointer"
-          >
-            {mobileMenuOpen ? (
-              <X className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Menu className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        {/* Mobile menu button aligned to the right on small screens */}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={mobileMenuOpen}
+          className="md:hidden ml-auto w-9 h-9 inline-flex items-center justify-center rounded-lg border border-hairline text-ink hover:border-hairline-strong transition-colors cursor-pointer shrink-0"
+        >
+          {mobileMenuOpen ? (
+            <X className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Menu className="w-4 h-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
       {/* Mobile navigation sheet */}
@@ -86,7 +74,7 @@ export function Header({ onOpenContact }: HeaderProps) {
           aria-label="Mobile navigation"
           className="md:hidden border-t border-hairline bg-surface px-6 py-4 flex flex-col gap-1"
         >
-          {NAV_LINKS.map((item) => (
+          {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

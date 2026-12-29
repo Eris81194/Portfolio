@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EditorialImage } from '../components/EditorialImage';
+import { HighlightsRoulette } from '../components/HighlightsRoulette';
 import { usePortfolio } from '../context/PortfolioContext';
 
 const MARQUEE_PHRASES = [
@@ -14,7 +15,6 @@ const MARQUEE_PHRASES = [
 
 export function HomePage() {
   const { profile, projects, publications } = usePortfolio();
-  const featuredProjects = projects.slice(0, 2);
   const featuredPubs = publications.slice(0, 2);
 
   return (
@@ -128,47 +128,8 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 lg:grid-cols-12 gap-7">
-            {featuredProjects.map((project, idx) => (
-              <Link
-                key={project.id}
-                to={`/work/${project.id}`}
-                className={`group flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-4 focus-visible:ring-offset-canvas rounded-2xl ${
-                  idx === 0 ? 'lg:col-span-7' : 'lg:col-span-5'
-                }`}
-              >
-                <div className="aspect-[4/3] lg:aspect-auto lg:h-[360px] w-full overflow-hidden rounded-2xl border border-hairline bg-surface-muted">
-                  <EditorialImage
-                    src={project.imageSrc}
-                    alt={project.imageAlt || project.title}
-                    fallbackTitle={project.title}
-                    fallbackMeta={`${project.category} · ${project.year}`}
-                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="pt-4 space-y-1.5">
-                  <div className="flex items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
-                    <span>{project.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.year}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{project.context}</span>
-                  </div>
-                  <div className="flex items-start justify-between gap-4">
-                    <h3 className="font-display text-xl font-semibold tracking-tight text-ink group-hover:text-cobalt transition-colors">
-                      {project.title}
-                    </h3>
-                    <ArrowUpRight
-                      className="w-4 h-4 mt-1 text-ink-subtle shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-cobalt"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <p className="text-[14px] leading-[1.6] text-ink-muted line-clamp-2 max-w-[58ch]">
-                    {project.summary}
-                  </p>
-                </div>
-              </Link>
-            ))}
+          <div className="mt-8">
+            <HighlightsRoulette projects={projects} />
           </div>
         </div>
       </section>

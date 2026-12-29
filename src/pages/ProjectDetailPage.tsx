@@ -56,23 +56,31 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
 
         {/* Title & benchmark */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-          <div className="lg:col-span-8 space-y-4">
+          <div className={`${project.outcomeMetric || project.outcomeContext ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-4`}>
             <h1
               className="font-display font-semibold tracking-[-0.03em] text-ink leading-[1.06]"
               style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.75rem)' }}
             >
               {project.title}
             </h1>
-            <p className="text-[17px] leading-[1.65] text-ink-muted max-w-[60ch]">
-              {project.summary}
-            </p>
+            {project.summary && (
+              <p className="text-[17px] leading-[1.65] text-ink-muted max-w-[60ch]">
+                {project.summary}
+              </p>
+            )}
           </div>
-          <div className="lg:col-span-4 lg:text-right space-y-1">
-            <p className="font-display text-3xl font-semibold text-ink tabular-nums">
-              {project.outcomeMetric}
-            </p>
-            <p className="text-[13px] text-ink-subtle leading-snug">{project.outcomeContext}</p>
-          </div>
+          {(project.outcomeMetric || project.outcomeContext) && (
+            <div className="lg:col-span-4 lg:text-right space-y-1">
+              {project.outcomeMetric && (
+                <p className="font-display text-3xl font-semibold text-ink tabular-nums">
+                  {project.outcomeMetric}
+                </p>
+              )}
+              {project.outcomeContext && (
+                <p className="text-[13px] text-ink-subtle leading-snug">{project.outcomeContext}</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Primary visual / Interactive 3D rig on Project Lumina */}
@@ -92,57 +100,82 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
               src={project.imageSrc}
               alt={project.imageAlt || project.title}
               fallbackTitle={project.title}
-              fallbackMeta={project.context}
+              fallbackMeta={project.context || project.category}
               priority
               className="w-full h-full object-cover"
             />
           </div>
         )}
 
-        {/* Technical specifications strip */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-7 border-y border-hairline text-[13px]">
-          <div className="space-y-1">
-            <p className="text-ink-subtle">Context</p>
-            <p className="font-medium text-ink">{project.context}</p>
+        {/* Technical specifications strip (only non-empty fields) */}
+        {(project.context || project.role || project.timeline || project.stack.length > 0) && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-7 border-y border-hairline text-[13px]">
+            {project.context && (
+              <div className="space-y-1">
+                <p className="text-ink-subtle">Context</p>
+                <p className="font-medium text-ink">{project.context}</p>
+              </div>
+            )}
+            {project.role && (
+              <div className="space-y-1">
+                <p className="text-ink-subtle">Role</p>
+                <p className="font-medium text-ink">{project.role}</p>
+              </div>
+            )}
+            {project.timeline && (
+              <div className="space-y-1">
+                <p className="text-ink-subtle">Duration</p>
+                <p className="font-medium text-ink tabular-nums">{project.timeline}</p>
+              </div>
+            )}
+            {project.stack.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-ink-subtle">Tools &amp; Stack</p>
+                <p className="font-medium text-ink">{project.stack.join(' · ')}</p>
+              </div>
+            )}
           </div>
-          <div className="space-y-1">
-            <p className="text-ink-subtle">Role</p>
-            <p className="font-medium text-ink">{project.role}</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-ink-subtle">Duration</p>
-            <p className="font-medium text-ink tabular-nums">{project.timeline}</p>
-          </div>
-          <div className="space-y-1">
-            <p className="text-ink-subtle">Tools &amp; Stack</p>
-            <p className="font-medium text-ink">{project.stack.join(' · ')}</p>
-          </div>
-        </div>
+        )}
 
         {/* Technical narrative */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14">
-          <div className="md:col-span-6 space-y-8">
-            <div className="space-y-2.5">
-              <h2 className="font-display text-xl font-semibold text-ink">Overview</h2>
-              <p className="text-[15px] leading-[1.72] text-ink-muted">{project.overview}</p>
+        {project.technicalDetails || project.approach || project.result ? (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14">
+            <div className="md:col-span-6 space-y-8">
+              <div className="space-y-2.5">
+                <h2 className="font-display text-xl font-semibold text-ink">Overview</h2>
+                <p className="text-[15px] leading-[1.72] text-ink-muted whitespace-pre-line">{project.overview}</p>
+              </div>
+              {project.technicalDetails && (
+                <div className="space-y-2.5">
+                  <h2 className="font-display text-xl font-semibold text-ink">Technical Breakdown</h2>
+                  <p className="text-[15px] leading-[1.72] text-ink-muted whitespace-pre-line">{project.technicalDetails}</p>
+                </div>
+              )}
             </div>
-            <div className="space-y-2.5">
-              <h2 className="font-display text-xl font-semibold text-ink">Technical Breakdown</h2>
-              <p className="text-[15px] leading-[1.72] text-ink-muted">{project.technicalDetails}</p>
-            </div>
-          </div>
 
-          <div className="md:col-span-6 space-y-8">
-            <div className="space-y-2.5">
-              <h2 className="font-display text-xl font-semibold text-ink">Process</h2>
-              <p className="text-[15px] leading-[1.72] text-ink-muted">{project.approach}</p>
-            </div>
-            <div className="space-y-2.5">
-              <h2 className="font-display text-xl font-semibold text-ink">Outcome</h2>
-              <p className="text-[15px] leading-[1.72] text-ink-muted">{project.result}</p>
-            </div>
+            {(project.approach || project.result) && (
+              <div className="md:col-span-6 space-y-8">
+                {project.approach && (
+                  <div className="space-y-2.5">
+                    <h2 className="font-display text-xl font-semibold text-ink">Process</h2>
+                    <p className="text-[15px] leading-[1.72] text-ink-muted whitespace-pre-line">{project.approach}</p>
+                  </div>
+                )}
+                {project.result && (
+                  <div className="space-y-2.5">
+                    <h2 className="font-display text-xl font-semibold text-ink">Outcome</h2>
+                    <p className="text-[15px] leading-[1.72] text-ink-muted whitespace-pre-line">{project.result}</p>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+        ) : (
+          <div className="max-w-[68ch] space-y-2.5">
+            <h2 className="font-display text-xl font-semibold text-ink">Overview</h2>
+            <p className="text-[15px] leading-[1.72] text-ink-muted whitespace-pre-line">{project.overview}</p>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-8 border-y border-hairline">

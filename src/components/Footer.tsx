@@ -21,7 +21,7 @@ function getTaipeiTime(): string {
 }
 
 export function Footer({ onOpenContact }: FooterProps) {
-  const { profile } = usePortfolio();
+  const { profile, isAdmin } = usePortfolio();
   const [copied, setCopied] = useState(false);
   const [localTime, setLocalTime] = useState<string>(() => getTaipeiTime());
 
@@ -99,9 +99,11 @@ export function Footer({ onOpenContact }: FooterProps) {
             <Link to="/about" className="hover:text-ink transition-colors">
               About
             </Link>
-            <Link to="/dashboard" className="hover:text-ink transition-colors">
-              Dashboard
-            </Link>
+            {isAdmin && (
+              <Link to="/dashboard" className="hover:text-ink transition-colors">
+                Dashboard
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-6">
