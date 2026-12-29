@@ -54,7 +54,7 @@ function AppShell() {
         </Routes>
       </main>
 
-      <Footer onOpenContact={() => handleOpenContact()} />
+      <Footer />
 
       <PublicationModal
         publication={selectedPublication}

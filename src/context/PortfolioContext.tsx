@@ -55,6 +55,15 @@ export interface SiteProfileData {
   heroImageAlt: string;
   proofMetrics: Array<{ value: string; label: string }>;
   socials: Array<{ label: string; href: string }>;
+  aboutTitle: string;
+  aboutImage: string;
+  aboutImageAlt: string;
+  capabilitiesTitle: string;
+  capabilitiesSubtitle: string;
+  experienceTitle: string;
+  experienceSubtitle: string;
+  certificatesTitle: string;
+  certificatesSubtitle: string;
 }
 
 export interface ManagedProject extends ProjectItem {
@@ -97,6 +106,19 @@ export interface ManagedExperience extends ExperienceItem {
   ownerId?: string;
 }
 
+export interface ManagedCertificate {
+  id: string;
+  title: string;
+  issuer: string;
+  year: string;
+  credentialId: string;
+  credentialUrl: string;
+  note: string;
+  imageSrc: string;
+  order: number;
+  ownerId?: string;
+}
+
 export interface InquiryItem {
   id: string;
   name: string;
@@ -119,6 +141,18 @@ const DEFAULT_PROFILE_DATA: SiteProfileData = {
   heroImageAlt: DEFAULT_PROFILE.heroImageAlt,
   proofMetrics: DEFAULT_PROFILE.proofMetrics,
   socials: DEFAULT_PROFILE.socials,
+  aboutTitle: 'About & Lab Focus',
+  aboutImage: '',
+  aboutImageAlt: '',
+  capabilitiesTitle: 'Capabilities',
+  capabilitiesSubtitle:
+    'Tools and workflows across real-time 3D engineering, technical art, and empirical HCI prototyping.',
+  experienceTitle: 'Experience',
+  experienceSubtitle:
+    'University lab research, technical art internships, and teaching assistant roles.',
+  certificatesTitle: 'Certificates',
+  certificatesSubtitle:
+    'Certifications, technical coursework credentials, and lab training records.',
 };
 
 const INITIAL_PROJECTS: ManagedProject[] = DEFAULT_PROJECTS.map((p, idx) => ({
@@ -168,6 +202,7 @@ interface PortfolioContextValue {
   publications: ManagedPublication[];
   capabilities: ManagedCapability[];
   experience: ManagedExperience[];
+  certificates: ManagedCertificate[];
   inquiries: InquiryItem[];
   loading: boolean;
   isSeeded: boolean;
@@ -190,6 +225,8 @@ interface PortfolioContextValue {
   deleteCapability: (id: string) => Promise<void>;
   upsertExperience: (exp: ManagedExperience, isNew: boolean) => Promise<void>;
   deleteExperience: (id: string) => Promise<void>;
+  upsertCertificate: (cert: ManagedCertificate, isNew: boolean) => Promise<void>;
+  deleteCertificate: (id: string) => Promise<void>;
   submitInquiry: (input: { name: string; email: string; topic: string; message: string }) => Promise<void>;
   updateInquiryStatus: (id: string, status: InquiryItem['status']) => Promise<void>;
   deleteInquiry: (id: string) => Promise<void>;
@@ -204,6 +241,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const [publications, setPublications] = useState<ManagedPublication[]>(INITIAL_PUBLICATIONS);
   const [capabilities, setCapabilities] = useState<ManagedCapability[]>(INITIAL_CAPABILITIES);
   const [experience, setExperience] = useState<ManagedExperience[]>(INITIAL_EXPERIENCE);
+  const [certificates, setCertificates] = useState<ManagedCertificate[]>([]);
   const [inquiries, setInquiries] = useState<InquiryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSeeded, setIsSeeded] = useState(false);
@@ -240,13 +278,14 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const refreshPublicData = useCallback(async () => {
     setLoading(true);
     try {
-      const [profileSnap, projSnap, modelSnap, pubSnap, capSnap, expSnap] = await Promise.all([
+      const [profileSnap, projSnap, modelSnap, pubSnap, capSnap, expSnap, certSnap] = await Promise.all([
         getDoc(doc(db, 'site', 'profile')),
         getDocs(query(collection(db, 'projects'), orderBy('order', 'asc'), limit(50))),
         getDocs(query(collection(db, 'models3d'), orderBy('order', 'asc'), limit(30))),
         getDocs(query(collection(db, 'publications'), orderBy('order', 'asc'), limit(50))),
         getDocs(query(collection(db, 'capabilities'), orderBy('order', 'asc'), limit(20))),
         getDocs(query(collection(db, 'experience'), orderBy('order', 'asc'), limit(30))),
+        getDocs(query(collection(db, 'certificates'), orderBy('order', 'asc'), limit(40))),
       ]);
 
       const hasCloudData =
@@ -255,7 +294,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
         !modelSnap.empty ||
         !pubSnap.empty ||
         !capSnap.empty ||
-        !expSnap.empty;
+        !expSnap.empty ||
+        !certSnap.empty;
 
       setIsSeeded(hasCloudData);
 
@@ -273,6 +313,36 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           heroImageAlt: String(d.heroImageAlt ?? DEFAULT_PROFILE_DATA.heroImageAlt),
           proofMetrics: Array.isArray(d.proofMetrics) ? d.proofMetrics : DEFAULT_PROFILE_DATA.proofMetrics,
           socials: Array.isArray(d.socials) ? d.socials : DEFAULT_PROFILE_DATA.socials,
+          aboutTitle:
+            typeof d.aboutTitle === 'string' && d.aboutTitle.trim()
+              ? d.aboutTitle
+              : DEFAULT_PROFILE_DATA.aboutTitle,
+          aboutImage: typeof d.aboutImage === 'string' ? d.aboutImage : '',
+          aboutImageAlt: typeof d.aboutImageAlt === 'string' ? d.aboutImageAlt : '',
+          capabilitiesTitle:
+            typeof d.capabilitiesTitle === 'string' && d.capabilitiesTitle.trim()
+              ? d.capabilitiesTitle
+              : DEFAULT_PROFILE_DATA.capabilitiesTitle,
+          capabilitiesSubtitle:
+            typeof d.capabilitiesSubtitle === 'string'
+              ? d.capabilitiesSubtitle
+              : DEFAULT_PROFILE_DATA.capabilitiesSubtitle,
+          experienceTitle:
+            typeof d.experienceTitle === 'string' && d.experienceTitle.trim()
+              ? d.experienceTitle
+              : DEFAULT_PROFILE_DATA.experienceTitle,
+          experienceSubtitle:
+            typeof d.experienceSubtitle === 'string'
+              ? d.experienceSubtitle
+              : DEFAULT_PROFILE_DATA.experienceSubtitle,
+          certificatesTitle:
+            typeof d.certificatesTitle === 'string' && d.certificatesTitle.trim()
+              ? d.certificatesTitle
+              : DEFAULT_PROFILE_DATA.certificatesTitle,
+          certificatesSubtitle:
+            typeof d.certificatesSubtitle === 'string'
+              ? d.certificatesSubtitle
+              : DEFAULT_PROFILE_DATA.certificatesSubtitle,
         });
       }
 
@@ -389,6 +459,28 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             };
           })
         );
+      }
+
+      if (!certSnap.empty) {
+        setCertificates(
+          certSnap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            return {
+              id: docSnap.id,
+              title: String(d.title ?? ''),
+              issuer: String(d.issuer ?? ''),
+              year: String(d.year ?? ''),
+              credentialId: String(d.credentialId ?? ''),
+              credentialUrl: String(d.credentialUrl ?? ''),
+              note: String(d.note ?? ''),
+              imageSrc: String(d.imageSrc ?? ''),
+              order: Number(d.order ?? 0),
+              ownerId: typeof d.ownerId === 'string' ? d.ownerId : undefined,
+            };
+          })
+        );
+      } else {
+        setCertificates([]);
       }
     } catch (error) {
       console.error('Could not fetch remote portfolio data, using starter defaults:', error);
@@ -582,6 +674,15 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
           label: clip(s.label, LIMITS.profile.socialLabel),
           href: clip(s.href, LIMITS.profile.socialHref),
         })),
+      aboutTitle: clip(next.aboutTitle, LIMITS.profile.aboutTitle),
+      aboutImage: normalizeProjectImageSrc(next.aboutImage),
+      aboutImageAlt: clip(next.aboutImageAlt, LIMITS.profile.aboutImageAlt),
+      capabilitiesTitle: clip(next.capabilitiesTitle, LIMITS.profile.sectionTitle),
+      capabilitiesSubtitle: clip(next.capabilitiesSubtitle, LIMITS.profile.sectionSubtitle),
+      experienceTitle: clip(next.experienceTitle, LIMITS.profile.sectionTitle),
+      experienceSubtitle: clip(next.experienceSubtitle, LIMITS.profile.sectionSubtitle),
+      certificatesTitle: clip(next.certificatesTitle, LIMITS.profile.sectionTitle),
+      certificatesSubtitle: clip(next.certificatesSubtitle, LIMITS.profile.sectionSubtitle),
     };
 
     try {
@@ -888,6 +989,65 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const upsertCertificate = useCallback(async (cert: ManagedCertificate, isNew: boolean) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Please sign in first.');
+    const safeId = isNew ? slugifyId(cert.id || cert.title, 'cert') : cert.id;
+    const ref = doc(db, 'certificates', safeId);
+
+    const editableFields = {
+      title: clip(cert.title, LIMITS.certificate.title),
+      issuer: clip(cert.issuer, LIMITS.certificate.issuer),
+      year: clip(cert.year, LIMITS.certificate.year),
+      credentialId: clip(cert.credentialId, LIMITS.certificate.credentialId),
+      credentialUrl: clip(cert.credentialUrl, LIMITS.certificate.credentialUrl),
+      note: clip(cert.note, LIMITS.certificate.note),
+      imageSrc: normalizeProjectImageSrc(cert.imageSrc),
+      order: Number.isFinite(cert.order) ? cert.order : 0,
+      updatedAt: serverTimestamp(),
+    };
+
+    const shouldCreate = isNew || !cert.ownerId;
+    try {
+      if (shouldCreate) {
+        await setDoc(ref, {
+          ...editableFields,
+          ownerId: uid,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, editableFields);
+      }
+
+      const saved: ManagedCertificate = {
+        ...cert,
+        ...editableFields,
+        id: safeId,
+        ownerId: cert.ownerId ?? uid,
+      };
+      setCertificates((prev) => {
+        const filtered = prev.filter((item) => item.id !== safeId);
+        return [...filtered, saved].sort((a, b) => a.order - b.order);
+      });
+      setIsSeeded(true);
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        shouldCreate ? OperationType.CREATE : OperationType.UPDATE,
+        `certificates/${safeId}`
+      );
+    }
+  }, []);
+
+  const deleteCertificate = useCallback(async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'certificates', id));
+      setCertificates((prev) => prev.filter((item) => item.id !== id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `certificates/${id}`);
+    }
+  }, []);
+
   const submitInquiry = useCallback(
     async (input: { name: string; email: string; topic: string; message: string }) => {
       const id = `inq-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -935,6 +1095,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       publications,
       capabilities,
       experience,
+      certificates,
       inquiries,
       loading,
       isSeeded,
@@ -957,6 +1118,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       deleteCapability,
       upsertExperience,
       deleteExperience,
+      upsertCertificate,
+      deleteCertificate,
       submitInquiry,
       updateInquiryStatus,
       deleteInquiry,
@@ -968,6 +1131,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       publications,
       capabilities,
       experience,
+      certificates,
       inquiries,
       loading,
       isSeeded,
@@ -990,6 +1154,8 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       deleteCapability,
       upsertExperience,
       deleteExperience,
+      upsertCertificate,
+      deleteCertificate,
       submitInquiry,
       updateInquiryStatus,
       deleteInquiry,

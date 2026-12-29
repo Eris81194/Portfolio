@@ -18,6 +18,11 @@ export const LIMITS = {
     socialsMax: 8,
     socialLabel: 40,
     socialHref: 300,
+    aboutTitle: 120,
+    aboutImage: 500,
+    aboutImageAlt: 300,
+    sectionTitle: 80,
+    sectionSubtitle: 260,
   },
   project: {
     title: 120,
@@ -80,6 +85,16 @@ export const LIMITS = {
     thumbnailSrc: 500,
     thumbnailDataUrlMax: 450_000,
     linkedProjectId: 128,
+  },
+  certificate: {
+    title: 160,
+    issuer: 140,
+    year: 16,
+    credentialId: 100,
+    credentialUrl: 500,
+    note: 400,
+    imageSrc: 500,
+    imageDataUrlMax: 450_000,
   },
 } as const;
 

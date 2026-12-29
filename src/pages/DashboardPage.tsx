@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Archive,
+  Award,
   BookOpen,
   Box,
   Briefcase,
@@ -17,9 +18,12 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AboutIntroEditorForm,
+  AboutSectionHeaderForm,
   CapabilityEditorForm,
+  CertificateEditorForm,
   ExperienceEditorForm,
   Model3DEditorForm,
   ProfileEditorForm,
@@ -30,6 +34,7 @@ import { ProjectContextTag } from '../components/ProjectContextTag';
 import {
   usePortfolio,
   type ManagedCapability,
+  type ManagedCertificate,
   type ManagedExperience,
   type ManagedModel3D,
   type ManagedProject,
@@ -38,14 +43,22 @@ import {
 import { resolveAssetUrl } from '../lib/assetUrl';
 
 type DashboardTab = 'profile' | 'projects' | 'models3d' | 'publications' | 'about' | 'inbox';
+type AboutSubTab = 'intro' | 'capabilities' | 'experience' | 'certificates';
 
 const TABS: Array<{ id: DashboardTab; label: string; icon: typeof User }> = [
   { id: 'projects', label: 'Projects', icon: FolderKanban },
   { id: 'models3d', label: '3D Models', icon: Box },
   { id: 'publications', label: 'Publications', icon: BookOpen },
+  { id: 'about', label: 'About Page', icon: Briefcase },
   { id: 'profile', label: 'Profile & Hero', icon: User },
-  { id: 'about', label: 'Skills & Timeline', icon: Briefcase },
   { id: 'inbox', label: 'Inbox', icon: Inbox },
+];
+
+const ABOUT_SUBTABS: Array<{ id: AboutSubTab; label: string }> = [
+  { id: 'intro', label: 'Intro & Bio' },
+  { id: 'capabilities', label: 'Capabilities' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'certificates', label: 'Certificates' },
 ];
 
 export function DashboardPage() {
@@ -56,6 +69,7 @@ export function DashboardPage() {
     publications,
     capabilities,
     experience,
+    certificates,
     inquiries,
     isSeeded,
     authReady,
@@ -75,12 +89,28 @@ export function DashboardPage() {
     deleteCapability,
     upsertExperience,
     deleteExperience,
+    upsertCertificate,
+    deleteCertificate,
     loadInquiries,
     updateInquiryStatus,
     deleteInquiry,
   } = usePortfolio();
 
-  const [activeTab, setActiveTab] = useState<DashboardTab>('projects');
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() => {
+    const requested = searchParams.get('tab');
+    if (requested && TABS.some((t) => t.id === requested)) {
+      return requested as DashboardTab;
+    }
+    return 'projects';
+  });
+  const [aboutSubTab, setAboutSubTab] = useState<AboutSubTab>(() => {
+    const requested = searchParams.get('section');
+    if (requested && ABOUT_SUBTABS.some((s) => s.id === requested)) {
+      return requested as AboutSubTab;
+    }
+    return 'intro';
+  });
   const [authError, setAuthError] = useState('');
   const [seeding, setSeeding] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,6 +118,7 @@ export function DashboardPage() {
   const [editingProject, setEditingProject] = useState<{ item: ManagedProject; isNew: boolean } | null>(null);
   const [editingModel3D, setEditingModel3D] = useState<{ item: ManagedModel3D; isNew: boolean } | null>(null);
   const [editingPub, setEditingPub] = useState<{ item: ManagedPublication; isNew: boolean } | null>(null);
+  const [editingCert, setEditingCert] = useState<{ item: ManagedCertificate; isNew: boolean } | null>(null);
   const [editingCap, setEditingCap] = useState<{ item: ManagedCapability; isNew: boolean } | null>(null);
   const [editingExp, setEditingExp] = useState<{ item: ManagedExperience; isNew: boolean } | null>(null);
   const [inboxFilter, setInboxFilter] = useState<'all' | 'new' | 'read' | 'archived'>('all');
@@ -214,10 +245,28 @@ export function DashboardPage() {
       p.venueShort.toLowerCase().includes(normalizedQuery) ||
       p.authors.toLowerCase().includes(normalizedQuery)
   );
+  const filteredCertificates = certificates.filter(
+    (c) =>
+      c.title.toLowerCase().includes(normalizedQuery) ||
+      c.issuer.toLowerCase().includes(normalizedQuery) ||
+      c.year.toLowerCase().includes(normalizedQuery)
+  );
   const filteredInquiries = inquiries.filter(
     (inq) => inboxFilter === 'all' || inq.status === inboxFilter
   );
   const unreadCount = inquiries.filter((i) => i.status === 'new').length;
+
+  const newCertificateTemplate = (): ManagedCertificate => ({
+    id: '',
+    title: '',
+    issuer: '',
+    year: String(new Date().getFullYear()),
+    credentialId: '',
+    credentialUrl: '',
+    note: '',
+    imageSrc: '',
+    order: certificates.length,
+  });
 
   const newModel3DTemplate = (): ManagedModel3D => ({
     id: '',
@@ -676,145 +725,341 @@ export function DashboardPage() {
               />
             )}
 
-            {/* SKILLS & TIMELINE TAB */}
+            {/* ABOUT PAGE TAB */}
             {activeTab === 'about' && (
-              <div className="space-y-12">
-                {/* Capabilities */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <h2 className="font-display text-xl font-semibold text-ink">Capabilities</h2>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditingCap({
-                          item: {
-                            id: '',
-                            index: `0${capabilities.length + 1}`,
-                            title: '',
-                            description: '',
-                            tools: '',
-                            order: capabilities.length,
-                          },
-                          isNew: true,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                      <span>Add Capability</span>
-                    </button>
+              <div className="space-y-8">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-hairline">
+                  <div
+                    role="tablist"
+                    aria-label="About page sections"
+                    className="inline-flex flex-wrap items-center gap-1 p-1 bg-canvas border border-hairline rounded-lg"
+                  >
+                    {ABOUT_SUBTABS.map((sub) => {
+                      const isActive = aboutSubTab === sub.id;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          onClick={() => setAboutSubTab(sub.id)}
+                          className={`px-3.5 py-1.5 text-[13px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            isActive
+                              ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                              : 'text-ink-muted hover:text-ink'
+                          }`}
+                        >
+                          {sub.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {editingCap && (
-                    <CapabilityEditorForm
-                      initial={editingCap.item}
-                      isNew={editingCap.isNew}
-                      onCancel={() => setEditingCap(null)}
-                      onSave={upsertCapability}
-                    />
-                  )}
-
-                  <div className="divide-y divide-hairline border-t border-b border-hairline">
-                    {capabilities.map((cap) => (
-                      <div key={cap.id} className="py-3.5 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <p className="font-display text-[15px] font-semibold text-ink truncate">
-                            {cap.index}. {cap.title}
-                          </p>
-                          <p className="text-[12px] text-ink-subtle truncate">{cap.tools}</p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setEditingCap({ item: cap, isNew: false })}
-                            aria-label={`Edit ${cap.title}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteCapability(cap.id)}
-                            aria-label={`Delete ${cap.title}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <Link
+                    to="/about"
+                    className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span>View About Page</span>
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
                 </div>
 
-                {/* Experience */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <h2 className="font-display text-xl font-semibold text-ink">Experience</h2>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditingExp({
-                          item: {
-                            id: '',
-                            period: '',
-                            role: '',
-                            organization: '',
-                            location: 'Taipei',
-                            note: '',
-                            order: experience.length,
-                          },
-                          isNew: true,
-                        })
+                {/* Sub-tab 1: Intro & Bio */}
+                {aboutSubTab === 'intro' && (
+                  <AboutIntroEditorForm
+                    key={profile.aboutTitle + profile.bioLead + profile.aboutImage}
+                    initial={profile}
+                    onSave={saveProfile}
+                  />
+                )}
+
+                {/* Sub-tab 2: Capabilities */}
+                {aboutSubTab === 'capabilities' && (
+                  <div className="space-y-6">
+                    <AboutSectionHeaderForm
+                      key={profile.capabilitiesTitle + profile.capabilitiesSubtitle}
+                      idPrefix="about-cap-header"
+                      sectionLabel="Capabilities"
+                      title={profile.capabilitiesTitle}
+                      subtitle={profile.capabilitiesSubtitle}
+                      onSave={(capabilitiesTitle, capabilitiesSubtitle) =>
+                        saveProfile({ ...profile, capabilitiesTitle, capabilitiesSubtitle })
                       }
-                      className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" aria-hidden="true" />
-                      <span>Add Role</span>
-                    </button>
-                  </div>
-
-                  {editingExp && (
-                    <ExperienceEditorForm
-                      initial={editingExp.item}
-                      isNew={editingExp.isNew}
-                      onCancel={() => setEditingExp(null)}
-                      onSave={upsertExperience}
                     />
-                  )}
 
-                  <div className="divide-y divide-hairline border-t border-b border-hairline">
-                    {experience.map((exp) => (
-                      <div key={exp.id} className="py-3.5 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <p className="font-display text-[15px] font-semibold text-ink truncate">
-                            {exp.role}
-                          </p>
-                          <p className="text-[12px] text-ink-subtle tabular-nums truncate">
-                            {exp.period} · {exp.organization} · {exp.location}
-                          </p>
+                    <div className="flex items-center justify-between gap-4">
+                      <h2 className="font-display text-lg font-semibold text-ink">
+                        Capability Items ({capabilities.length})
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingCap({
+                            item: {
+                              id: '',
+                              index: `0${capabilities.length + 1}`,
+                              title: '',
+                              description: '',
+                              tools: '',
+                              order: capabilities.length,
+                            },
+                            isNew: true,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        <span>Add Capability</span>
+                      </button>
+                    </div>
+
+                    {editingCap && (
+                      <CapabilityEditorForm
+                        initial={editingCap.item}
+                        isNew={editingCap.isNew}
+                        onCancel={() => setEditingCap(null)}
+                        onSave={upsertCapability}
+                      />
+                    )}
+
+                    <div className="divide-y divide-hairline border-t border-b border-hairline">
+                      {capabilities.map((cap) => (
+                        <div key={cap.id} className="py-3.5 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="font-display text-[15px] font-semibold text-ink truncate">
+                              {cap.index}. {cap.title}
+                            </p>
+                            <p className="text-[12px] text-ink-subtle truncate">{cap.tools}</p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setEditingCap({ item: cap, isNew: false })}
+                              aria-label={`Edit ${cap.title}`}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
+                            >
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteCapability(cap.id)}
+                              aria-label={`Delete ${cap.title}`}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setEditingExp({ item: exp, isNew: false })}
-                            aria-label={`Edit ${exp.role}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteExperience(exp.id)}
-                            aria-label={`Delete ${exp.role}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                      {capabilities.length === 0 && (
+                        <p className="py-8 text-center text-[14px] text-ink-subtle">
+                          No capabilities yet. Click Add Capability to get started.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* Sub-tab 3: Experience */}
+                {aboutSubTab === 'experience' && (
+                  <div className="space-y-6">
+                    <AboutSectionHeaderForm
+                      key={profile.experienceTitle + profile.experienceSubtitle}
+                      idPrefix="about-exp-header"
+                      sectionLabel="Experience"
+                      title={profile.experienceTitle}
+                      subtitle={profile.experienceSubtitle}
+                      onSave={(experienceTitle, experienceSubtitle) =>
+                        saveProfile({ ...profile, experienceTitle, experienceSubtitle })
+                      }
+                    />
+
+                    <div className="flex items-center justify-between gap-4">
+                      <h2 className="font-display text-lg font-semibold text-ink">
+                        Experience Entries ({experience.length})
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingExp({
+                            item: {
+                              id: '',
+                              period: '',
+                              role: '',
+                              organization: '',
+                              location: 'Taipei',
+                              note: '',
+                              order: experience.length,
+                            },
+                            isNew: true,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        <span>Add Role</span>
+                      </button>
+                    </div>
+
+                    {editingExp && (
+                      <ExperienceEditorForm
+                        initial={editingExp.item}
+                        isNew={editingExp.isNew}
+                        onCancel={() => setEditingExp(null)}
+                        onSave={upsertExperience}
+                      />
+                    )}
+
+                    <div className="divide-y divide-hairline border-t border-b border-hairline">
+                      {experience.map((exp) => (
+                        <div key={exp.id} className="py-3.5 flex items-center justify-between gap-4">
+                          <div className="min-w-0">
+                            <p className="font-display text-[15px] font-semibold text-ink truncate">
+                              {exp.role}
+                            </p>
+                            <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                              {exp.period} · {exp.organization} · {exp.location}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setEditingExp({ item: exp, isNew: false })}
+                              aria-label={`Edit ${exp.role}`}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 cursor-pointer"
+                            >
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteExperience(exp.id)}
+                              aria-label={`Delete ${exp.role}`}
+                              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {experience.length === 0 && (
+                        <p className="py-8 text-center text-[14px] text-ink-subtle">
+                          No experience entries yet. Click Add Role to get started.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Sub-tab 4: Certificates */}
+                {aboutSubTab === 'certificates' && (
+                  editingCert ? (
+                    <CertificateEditorForm
+                      initial={editingCert.item}
+                      isNew={editingCert.isNew}
+                      onCancel={() => setEditingCert(null)}
+                      onSave={upsertCertificate}
+                    />
+                  ) : (
+                    <div className="space-y-6">
+                      <AboutSectionHeaderForm
+                        key={profile.certificatesTitle + profile.certificatesSubtitle}
+                        idPrefix="about-cert-header"
+                        sectionLabel="Certificates"
+                        title={profile.certificatesTitle}
+                        subtitle={profile.certificatesSubtitle}
+                        onSave={(certificatesTitle, certificatesSubtitle) =>
+                          saveProfile({ ...profile, certificatesTitle, certificatesSubtitle })
+                        }
+                      />
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="relative flex-1 max-w-sm">
+                          <Search
+                            className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            aria-hidden="true"
+                          />
+                          <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search certificates..."
+                            aria-label="Search certificates"
+                            className="w-full pl-9 pr-3.5 py-2 text-[14px] text-ink bg-canvas border border-hairline rounded-lg focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingCert({ item: newCertificateTemplate(), isNew: true })
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Plus className="w-4 h-4" aria-hidden="true" />
+                          <span>Add Certificate</span>
+                        </button>
+                      </div>
+
+                      <div className="divide-y divide-hairline border-t border-b border-hairline">
+                        {filteredCertificates.map((cert) => (
+                          <div
+                            key={cert.id}
+                            className="py-4 flex items-center justify-between gap-4"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="w-16 aspect-[16/10] shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-muted flex items-center justify-center">
+                                {cert.imageSrc ? (
+                                  <img
+                                    src={resolveAssetUrl(cert.imageSrc)}
+                                    alt={cert.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <Award className="w-4 h-4 text-ink-subtle" aria-hidden="true" />
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-display text-[15px] font-semibold text-ink truncate">
+                                  {cert.title}
+                                </p>
+                                <p className="text-[12px] text-ink-subtle tabular-nums truncate">
+                                  {cert.issuer} · {cert.year}
+                                  {cert.credentialId ? ` · ID: ${cert.credentialId}` : ''}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setEditingCert({ item: cert, isNew: false })}
+                                aria-label={`Edit ${cert.title}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteCertificate(cert.id)}
+                                aria-label={`Delete ${cert.title}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {filteredCertificates.length === 0 && (
+                          <p className="py-10 text-center text-[14px] text-ink-subtle">
+                            {searchQuery.trim()
+                              ? 'No matching certificates.'
+                              : 'No certificates yet. Click Add Certificate to display credentials on your About page.'}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )
+                )}
               </div>
             )}
 

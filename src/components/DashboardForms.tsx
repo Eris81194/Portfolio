@@ -2,6 +2,7 @@ import { type ChangeEvent, type DragEvent, type FormEvent, useRef, useState } fr
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2, Upload, X } from 'lucide-react';
 import type {
   ManagedCapability,
+  ManagedCertificate,
   ManagedExperience,
   ManagedModel3D,
   ManagedProject,
@@ -1658,6 +1659,743 @@ export function Model3DEditorForm({
           {saving ? 'Saving...' : isNew ? 'Add 3D Model' : 'Save Changes'}
         </button>
       </div>
+    </form>
+  );
+}
+
+interface CertificateEditorProps {
+  initial: ManagedCertificate;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (cert: ManagedCertificate, isNew: boolean) => Promise<void>;
+}
+
+export function CertificateEditorForm({
+  initial,
+  isNew,
+  onCancel,
+  onSave,
+}: CertificateEditorProps) {
+  const [form, setForm] = useState<ManagedCertificate>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [imgInfo, setImgInfo] = useState('');
+  const [imgError, setImgError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasUploadedImg = isImageDataUrl(form.imageSrc);
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingImg(true);
+    setImgError('');
+    setImgInfo('');
+    try {
+      const processed = await processThumbnailUpload(file);
+      setForm((prev) => ({ ...prev, imageSrc: processed.dataUrl }));
+      setImgInfo(`Uploaded (${processed.width}×${processed.height} · ~${processed.approxKb} KB)`);
+    } catch (err) {
+      setImgError(err instanceof Error ? err.message : 'Failed to process image.');
+    } finally {
+      setUploadingImg(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const urlTrimmed = form.credentialUrl.trim();
+    if (urlTrimmed && !/^https?:\/\//i.test(urlTrimmed)) {
+      setError('Verification URL must start with https:// or http://.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await onSave(form, isNew);
+      onCancel();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save certificate.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-muted hover:text-ink cursor-pointer"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Certificates</span>
+      </button>
+
+      <h3 className="font-display text-2xl font-semibold text-ink">
+        {isNew ? 'Add Certificate' : `Edit ${initial.title}`}
+      </h3>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="md:col-span-2">
+          <label htmlFor="cert-title" className={labelClass}>Certificate Title *</label>
+          <input
+            id="cert-title"
+            required
+            maxLength={LIMITS.certificate.title}
+            value={form.title}
+            placeholder="e.g., Unity Certified Associate: Programmer"
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="cert-issuer" className={labelClass}>Issuing Organization *</label>
+          <input
+            id="cert-issuer"
+            required
+            maxLength={LIMITS.certificate.issuer}
+            value={form.issuer}
+            placeholder="e.g., Unity Technologies, NCCU, Coursera"
+            onChange={(e) => setForm({ ...form, issuer: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="cert-year" className={labelClass}>Year / Date *</label>
+            <input
+              id="cert-year"
+              required
+              minLength={4}
+              maxLength={LIMITS.certificate.year}
+              value={form.year}
+              placeholder="2026"
+              onChange={(e) => setForm({ ...form, year: e.target.value })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+          <div>
+            <label htmlFor="cert-order" className={labelClass}>Sort Order</label>
+            <input
+              id="cert-order"
+              type="number"
+              value={form.order}
+              onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+              className={`${inputClass} tabular-nums`}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="cert-id" className={labelClass}>Credential ID (optional)</label>
+          <input
+            id="cert-id"
+            maxLength={LIMITS.certificate.credentialId}
+            value={form.credentialId}
+            placeholder="e.g., UC-XXXX-XXXX"
+            onChange={(e) => setForm({ ...form, credentialId: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="cert-url" className={labelClass}>Verification URL (optional)</label>
+          <input
+            id="cert-url"
+            type="url"
+            maxLength={LIMITS.certificate.credentialUrl}
+            value={form.credentialUrl}
+            placeholder="https://..."
+            onChange={(e) => setForm({ ...form, credentialUrl: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className={`${labelClass} mb-0`}>Badge or Certificate Image (optional)</label>
+            {form.imageSrc && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ ...form, imageSrc: '' });
+                  setImgInfo('');
+                  setImgError('');
+                }}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-subtle hover:text-[#b91c1c] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Remove</span>
+              </button>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              void handleImageFile(e.dataTransfer.files?.[0]);
+            }}
+            className={`p-4 rounded-xl border border-dashed transition-colors flex flex-col sm:flex-row gap-4 items-start sm:items-center ${
+              dragActive ? 'border-cobalt bg-cobalt/5' : 'border-hairline-strong bg-canvas'
+            }`}
+          >
+            <div className="w-full sm:w-36 aspect-[16/10] shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface-muted flex items-center justify-center">
+              {form.imageSrc ? (
+                <img
+                  src={resolveAssetUrl(form.imageSrc)}
+                  alt={`${form.title || 'Certificate'} preview`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-1 text-ink-subtle">
+                  <ImageIcon className="w-5 h-5" aria-hidden="true" />
+                  <span className="text-[11px]">No image</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  id="cert-img-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => void handleImageFile(e.target.files?.[0])}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingImg}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {uploadingImg
+                      ? 'Optimizing...'
+                      : form.imageSrc
+                        ? 'Replace Image'
+                        : 'Upload Image'}
+                  </span>
+                </button>
+                <span className="text-[12px] text-ink-subtle">or drag &amp; drop</span>
+              </div>
+
+              {imgInfo ? (
+                <p className="text-[12px] text-cobalt font-medium tabular-nums">{imgInfo}</p>
+              ) : hasUploadedImg ? (
+                <p className="text-[12px] text-ink-muted">Uploaded image stored in your database.</p>
+              ) : (
+                <p className="text-[12px] text-ink-subtle">
+                  Optional badge, diploma scan, or course thumbnail shown on your About page.
+                </p>
+              )}
+
+              {imgError && (
+                <p role="alert" className="text-[12px] font-medium text-[#b91c1c]">
+                  {imgError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <input
+            aria-label="Certificate image URL or path"
+            maxLength={LIMITS.certificate.imageSrc}
+            value={hasUploadedImg ? '' : form.imageSrc}
+            placeholder={hasUploadedImg ? 'Using uploaded file (paste URL to replace)' : 'Or paste image URL...'}
+            onChange={(e) => {
+              setImgInfo('');
+              setImgError('');
+              setForm({ ...form, imageSrc: e.target.value });
+            }}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="cert-note" className={labelClass}>Notes (optional)</label>
+          <textarea
+            id="cert-note"
+            rows={2}
+            maxLength={LIMITS.certificate.note}
+            value={form.note}
+            placeholder="Distinction, score, specialization focus, or brief context..."
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {error && <p className="text-[13px] font-medium text-[#b91c1c]">{error}</p>}
+
+      <div className="pt-4 border-t border-hairline flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-4 py-2 text-sm font-medium text-ink border border-hairline rounded-lg hover:border-hairline-strong cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || uploadingImg}
+          className="px-5 py-2 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : isNew ? 'Add Certificate' : 'Save Changes'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface AboutIntroEditorProps {
+  initial: SiteProfileData;
+  onSave: (next: SiteProfileData) => Promise<void>;
+}
+
+export function AboutIntroEditorForm({ initial, onSave }: AboutIntroEditorProps) {
+  const [form, setForm] = useState<SiteProfileData>(initial);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+  const [uploadingImg, setUploadingImg] = useState(false);
+  const [imgInfo, setImgInfo] = useState('');
+  const [imgError, setImgError] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasCustomImage = Boolean(form.aboutImage.trim());
+  const hasUploadedImg = isImageDataUrl(form.aboutImage);
+  const previewSrc = hasCustomImage ? form.aboutImage : form.heroImage;
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingImg(true);
+    setImgError('');
+    setImgInfo('');
+    try {
+      const processed = await processThumbnailUpload(file);
+      setForm((prev) => ({ ...prev, aboutImage: processed.dataUrl }));
+      setImgInfo(`Uploaded (${processed.width}×${processed.height} · ~${processed.approxKb} KB)`);
+    } catch (err) {
+      setImgError(err instanceof Error ? err.message : 'Failed to process image.');
+    } finally {
+      setUploadingImg(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatus('');
+    try {
+      await onSave(form);
+      setStatus('About page intro saved.');
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to save About page intro.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-7">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label htmlFor="about-title" className={labelClass}>
+            Page Heading
+          </label>
+          <input
+            id="about-title"
+            required
+            maxLength={LIMITS.profile.aboutTitle}
+            value={form.aboutTitle}
+            placeholder="About & Lab Focus"
+            onChange={(e) => setForm({ ...form, aboutTitle: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label htmlFor="about-role-line" className={labelClass}>
+            Subtitle / Role &amp; Location Line
+          </label>
+          <input
+            id="about-role-line"
+            required
+            maxLength={LIMITS.profile.roleLine}
+            value={form.roleLine}
+            onChange={(e) => setForm({ ...form, roleLine: e.target.value })}
+            className={inputClass}
+          />
+          <p className="mt-1 text-[11px] text-ink-subtle">
+            Shared with your Home page header line.
+          </p>
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="about-bio-lead" className={labelClass}>
+            Opening Statement
+          </label>
+          <textarea
+            id="about-bio-lead"
+            rows={2}
+            required
+            maxLength={LIMITS.profile.bioLead}
+            value={form.bioLead}
+            onChange={(e) => setForm({ ...form, bioLead: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="about-bio-body" className={labelClass}>
+            Bio Body Paragraph
+          </label>
+          <textarea
+            id="about-bio-body"
+            rows={4}
+            required
+            maxLength={LIMITS.profile.bioBody}
+            value={form.bioBody}
+            onChange={(e) => setForm({ ...form, bioBody: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        {/* Dedicated About portrait image */}
+        <div className="md:col-span-2 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label className={`${labelClass} mb-0`}>About Page Portrait (optional)</label>
+            {hasCustomImage && (
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ ...form, aboutImage: '' });
+                  setImgInfo('');
+                  setImgError('');
+                }}
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-ink-subtle hover:text-[#b91c1c] transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Use Hero Image</span>
+              </button>
+            )}
+          </div>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragActive(true);
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragActive(false);
+              void handleImageFile(e.dataTransfer.files?.[0]);
+            }}
+            className={`p-4 rounded-xl border border-dashed transition-colors flex flex-col sm:flex-row gap-4 items-start sm:items-center ${
+              dragActive ? 'border-cobalt bg-cobalt/5' : 'border-hairline-strong bg-canvas'
+            }`}
+          >
+            <div className="w-28 aspect-[3/4] shrink-0 overflow-hidden rounded-lg border border-hairline bg-surface-muted flex items-center justify-center">
+              {previewSrc ? (
+                <img
+                  src={resolveAssetUrl(previewSrc)}
+                  alt={form.aboutImageAlt || form.heroImageAlt || form.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <ImageIcon className="w-5 h-5 text-ink-subtle" aria-hidden="true" />
+              )}
+            </div>
+
+            <div className="flex-1 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <input
+                  ref={fileInputRef}
+                  id="about-img-upload"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={(e) => void handleImageFile(e.target.files?.[0])}
+                  className="sr-only"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingImg}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {uploadingImg
+                      ? 'Optimizing...'
+                      : hasCustomImage
+                        ? 'Replace Portrait'
+                        : 'Upload Portrait'}
+                  </span>
+                </button>
+                <span className="text-[12px] text-ink-subtle">or drag &amp; drop JPG, PNG, WebP</span>
+              </div>
+
+              {imgInfo ? (
+                <p className="text-[12px] text-cobalt font-medium tabular-nums">{imgInfo}</p>
+              ) : hasUploadedImg ? (
+                <p className="text-[12px] text-ink-muted">Custom portrait stored in your database.</p>
+              ) : hasCustomImage ? (
+                <p className="text-[12px] text-ink-muted">Using custom About page image URL.</p>
+              ) : (
+                <p className="text-[12px] text-ink-subtle">
+                  Currently reusing your Home Hero image. Upload or paste a URL to use a separate photo here.
+                </p>
+              )}
+
+              {imgError && (
+                <p role="alert" className="text-[12px] font-medium text-[#b91c1c]">
+                  {imgError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label htmlFor="about-img-url" className={labelClass}>
+                Or Paste Image URL / Path
+              </label>
+              <input
+                id="about-img-url"
+                maxLength={LIMITS.profile.aboutImage}
+                value={hasUploadedImg ? '' : form.aboutImage}
+                placeholder={hasUploadedImg ? 'Using uploaded file (paste URL to replace)' : 'https://... or /src/assets/images/...'}
+                onChange={(e) => {
+                  setImgInfo('');
+                  setImgError('');
+                  setForm({ ...form, aboutImage: e.target.value });
+                }}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label htmlFor="about-img-preset" className={labelClass}>
+                Or Choose Bundled Image
+              </label>
+              <select
+                id="about-img-preset"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setImgInfo('');
+                    setImgError('');
+                    setForm({ ...form, aboutImage: e.target.value });
+                  }
+                }}
+                className={inputClass}
+              >
+                <option value="">Select preset...</option>
+                {BUNDLED_IMAGE_PRESETS.map((preset) => (
+                  <option key={preset.path} value={preset.path}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="about-img-alt" className={labelClass}>
+            Portrait Alt Text (optional)
+          </label>
+          <input
+            id="about-img-alt"
+            maxLength={LIMITS.profile.aboutImageAlt}
+            value={form.aboutImageAlt}
+            placeholder={form.heroImageAlt || 'Describe your About page photo'}
+            onChange={(e) => setForm({ ...form, aboutImageAlt: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+      </div>
+
+      {/* Proof Metrics */}
+      <div className="pt-6 border-t border-hairline space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-display text-base font-semibold text-ink">
+              Stats Row ({form.proofMetrics.length}/{LIMITS.profile.proofMetricsMax})
+            </h3>
+            <p className="text-[12px] text-ink-subtle">
+              Shared between the About intro and Home hero proof metrics.
+            </p>
+          </div>
+          {form.proofMetrics.length < LIMITS.profile.proofMetricsMax && (
+            <button
+              type="button"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  proofMetrics: [...form.proofMetrics, { value: '', label: '' }],
+                })
+              }
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-cobalt hover:text-cobalt-hover cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Add Stat</span>
+            </button>
+          )}
+        </div>
+        <div className="space-y-2.5">
+          {form.proofMetrics.map((metric, idx) => (
+            <div key={idx} className="grid grid-cols-12 gap-3 items-center">
+              <input
+                aria-label={`Stat ${idx + 1} value`}
+                placeholder="6"
+                maxLength={LIMITS.profile.metricValue}
+                value={metric.value}
+                onChange={(e) => {
+                  const next = [...form.proofMetrics];
+                  next[idx] = { ...metric, value: e.target.value };
+                  setForm({ ...form, proofMetrics: next });
+                }}
+                className={`${inputClass} col-span-4 tabular-nums`}
+              />
+              <input
+                aria-label={`Stat ${idx + 1} label`}
+                placeholder="Unity & interactive builds"
+                maxLength={LIMITS.profile.metricLabel}
+                value={metric.label}
+                onChange={(e) => {
+                  const next = [...form.proofMetrics];
+                  next[idx] = { ...metric, label: e.target.value };
+                  setForm({ ...form, proofMetrics: next });
+                }}
+                className={`${inputClass} col-span-7`}
+              />
+              <button
+                type="button"
+                aria-label={`Remove stat ${idx + 1}`}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    proofMetrics: form.proofMetrics.filter((_, i) => i !== idx),
+                  })
+                }
+                className="col-span-1 h-9 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-4">
+        <p className="text-[13px] text-ink-muted">{status}</p>
+        <button
+          type="submit"
+          disabled={saving || uploadingImg}
+          className="px-5 py-2.5 text-sm font-medium text-white bg-cobalt rounded-lg hover:bg-cobalt-hover disabled:opacity-60 transition-colors cursor-pointer"
+        >
+          {saving ? 'Saving...' : 'Save Intro & Bio'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface AboutSectionHeaderFormProps {
+  idPrefix: string;
+  sectionLabel: string;
+  title: string;
+  subtitle: string;
+  onSave: (title: string, subtitle: string) => Promise<void>;
+}
+
+export function AboutSectionHeaderForm({
+  idPrefix,
+  sectionLabel,
+  title: initialTitle,
+  subtitle: initialSubtitle,
+  onSave,
+}: AboutSectionHeaderFormProps) {
+  const [title, setTitle] = useState(initialTitle);
+  const [subtitle, setSubtitle] = useState(initialSubtitle);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setStatus('');
+    try {
+      await onSave(title, subtitle);
+      setStatus(`${sectionLabel} heading saved.`);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Failed to save heading.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="p-5 rounded-xl border border-hairline bg-canvas space-y-4"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div className="md:col-span-4">
+          <label htmlFor={`${idPrefix}-title`} className={labelClass}>
+            Section Heading
+          </label>
+          <input
+            id={`${idPrefix}-title`}
+            required
+            maxLength={LIMITS.profile.sectionTitle}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-6">
+          <label htmlFor={`${idPrefix}-subtitle`} className={labelClass}>
+            Section Subtitle
+          </label>
+          <input
+            id={`${idPrefix}-subtitle`}
+            maxLength={LIMITS.profile.sectionSubtitle}
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+            className={inputClass}
+          />
+        </div>
+        <div className="md:col-span-2 flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full md:w-auto px-4 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {saving ? 'Saving...' : 'Save Text'}
+          </button>
+        </div>
+      </div>
+      {status && <p className="text-[12px] text-ink-muted">{status}</p>}
     </form>
   );
 }

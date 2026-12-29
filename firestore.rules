@@ -47,7 +47,12 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'name', 'roleLine', 'email', 'headline', 'lead', 'bioLead',
-          'bioBody', 'heroImage', 'heroImageAlt', 'proofMetrics', 'socials', 'updatedAt'
+          'bioBody', 'heroImage', 'heroImageAlt', 'proofMetrics', 'socials',
+          'aboutTitle', 'aboutImage', 'aboutImageAlt',
+          'capabilitiesTitle', 'capabilitiesSubtitle',
+          'experienceTitle', 'experienceSubtitle',
+          'certificatesTitle', 'certificatesSubtitle',
+          'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.roleLine is string && data.roleLine.size() >= 1 && data.roleLine.size() <= 120
@@ -58,6 +63,18 @@ service cloud.firestore {
         && data.bioBody is string && data.bioBody.size() >= 1 && data.bioBody.size() <= 1200
         && data.heroImage is string && data.heroImage.size() <= 500
         && data.heroImageAlt is string && data.heroImageAlt.size() <= 300
+        && (!('aboutTitle' in data) || (data.aboutTitle is string && data.aboutTitle.size() <= 120))
+        && (!('aboutImage' in data) || (data.aboutImage is string && (
+          data.aboutImage.size() <= 500 ||
+          (data.aboutImage.size() <= 450000 && data.aboutImage.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        )))
+        && (!('aboutImageAlt' in data) || (data.aboutImageAlt is string && data.aboutImageAlt.size() <= 300))
+        && (!('capabilitiesTitle' in data) || (data.capabilitiesTitle is string && data.capabilitiesTitle.size() <= 80))
+        && (!('capabilitiesSubtitle' in data) || (data.capabilitiesSubtitle is string && data.capabilitiesSubtitle.size() <= 260))
+        && (!('experienceTitle' in data) || (data.experienceTitle is string && data.experienceTitle.size() <= 80))
+        && (!('experienceSubtitle' in data) || (data.experienceSubtitle is string && data.experienceSubtitle.size() <= 260))
+        && (!('certificatesTitle' in data) || (data.certificatesTitle is string && data.certificatesTitle.size() <= 80))
+        && (!('certificatesSubtitle' in data) || (data.certificatesSubtitle is string && data.certificatesSubtitle.size() <= 260))
         && data.proofMetrics is list && data.proofMetrics.size() <= 6
         && (data.proofMetrics.size() == 0 || (
           data.proofMetrics[0] is map
@@ -211,6 +228,31 @@ service cloud.firestore {
         && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+          'title', 'issuer', 'year', 'credentialId', 'credentialUrl',
+          'note', 'imageSrc', 'order', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'issuer', 'year', 'credentialId', 'credentialUrl',
+          'note', 'imageSrc', 'order', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.issuer is string && data.issuer.size() >= 1 && data.issuer.size() <= 140
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 16
+        && data.credentialId is string && data.credentialId.size() <= 100
+        && data.credentialUrl is string && data.credentialUrl.size() <= 500
+        && data.note is string && data.note.size() <= 400
+        && data.imageSrc is string && (
+          data.imageSrc.size() <= 500 ||
+          (data.imageSrc.size() <= 450000 && data.imageSrc.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        )
+        && data.order is number
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     // -------------------------------------------------------------------------
     // Collection Rules
     // -------------------------------------------------------------------------
@@ -231,7 +273,12 @@ service cloud.firestore {
         && isValidSiteProfile(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'roleLine', 'email', 'headline', 'lead', 'bioLead',
-          'bioBody', 'heroImage', 'heroImageAlt', 'proofMetrics', 'socials', 'updatedAt'
+          'bioBody', 'heroImage', 'heroImageAlt', 'proofMetrics', 'socials',
+          'aboutTitle', 'aboutImage', 'aboutImageAlt',
+          'capabilitiesTitle', 'capabilitiesSubtitle',
+          'experienceTitle', 'experienceSubtitle',
+          'certificatesTitle', 'certificatesSubtitle',
+          'updatedAt'
         ])
         && isAdmin();
       allow delete: if false;
@@ -346,6 +393,28 @@ service cloud.firestore {
         ])
         && isAdmin();
       allow delete: if isSignedIn() && isValidId(expId) && isAdmin();
+    }
+
+    match /certificates/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if true;
+      allow create: if isSignedIn()
+        && isValidId(certId)
+        && isValidCertificate(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(certId)
+        && isValidCertificate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'issuer', 'year', 'credentialId', 'credentialUrl',
+          'note', 'imageSrc', 'order', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(certId) && isAdmin();
     }
 
     // Private visitor inquiries — PII strictly isolated to admin reads

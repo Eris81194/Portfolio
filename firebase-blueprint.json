@@ -16,6 +16,15 @@
         "heroImageAlt": { "type": "string", "maxLength": 300 },
         "proofMetrics": { "type": "array", "description": "Up to 6 metric objects with value and label" },
         "socials": { "type": "array", "description": "Up to 8 social link objects with label and href" },
+        "aboutTitle": { "type": "string", "maxLength": 120 },
+        "aboutImage": { "type": "string", "maxLength": 450000, "description": "Optional About portrait URL (<= 500 chars) or compressed base64 JPEG/PNG/WebP data URL (<= 450000 chars)" },
+        "aboutImageAlt": { "type": "string", "maxLength": 300 },
+        "capabilitiesTitle": { "type": "string", "maxLength": 80 },
+        "capabilitiesSubtitle": { "type": "string", "maxLength": 260 },
+        "experienceTitle": { "type": "string", "maxLength": 80 },
+        "experienceSubtitle": { "type": "string", "maxLength": 260 },
+        "certificatesTitle": { "type": "string", "maxLength": 80 },
+        "certificatesSubtitle": { "type": "string", "maxLength": 260 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -210,6 +219,37 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Certificate, license, or formal credential shown on the About page.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "issuer": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "year": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "credentialId": { "type": "string", "maxLength": 100 },
+        "credentialUrl": { "type": "string", "maxLength": 500 },
+        "note": { "type": "string", "maxLength": 400 },
+        "imageSrc": { "type": "string", "maxLength": 450000, "description": "Optional badge/scan URL (<= 500 chars) or compressed base64 JPEG/PNG/WebP data URL (<= 450000 chars)" },
+        "order": { "type": "number" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "issuer",
+        "year",
+        "credentialId",
+        "credentialUrl",
+        "note",
+        "imageSrc",
+        "order",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -236,6 +276,10 @@
     "/models3d/{modelId}": {
       "schema": { "$ref": "#/entities/Model3D" },
       "description": "Public interactive 3D modelling entries displayed on the Work page."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Public certificate and credential entries displayed on the About page."
     },
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },
