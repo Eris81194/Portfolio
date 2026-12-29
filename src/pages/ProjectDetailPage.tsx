@@ -3,7 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { ComputeSpecimen } from '../components/ComputeSpecimen';
 import { EditorialImage } from '../components/EditorialImage';
 import { OpticalRigViewer } from '../components/OpticalRigViewer';
+import { ProjectContextTag } from '../components/ProjectContextTag';
 import { usePortfolio } from '../context/PortfolioContext';
+import { parseProjectContext } from '../lib/projectContext';
 
 interface ProjectDetailPageProps {
   onOpenContact: (subject?: string) => void;
@@ -47,10 +49,11 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>All Projects</span>
           </Link>
-          <div className="flex items-center gap-2 tabular-nums">
+          <div className="flex flex-wrap items-center justify-end gap-2 tabular-nums">
             <span>{project.category}</span>
             <span aria-hidden="true">·</span>
             <span>{project.year}</span>
+            <ProjectContextTag context={project.context} />
           </div>
         </div>
 
@@ -113,7 +116,9 @@ export function ProjectDetailPage({ onOpenContact }: ProjectDetailPageProps) {
             {project.context && (
               <div className="space-y-1">
                 <p className="text-ink-subtle">Context</p>
-                <p className="font-medium text-ink">{project.context}</p>
+                <p className="font-medium text-ink">
+                  {parseProjectContext(project.context).tagLabel}
+                </p>
               </div>
             )}
             {project.role && (

@@ -12,7 +12,15 @@ import type {
 import type { ProjectCategory, PublicationType } from '../data/portfolio';
 import { resolveAssetUrl } from '../lib/assetUrl';
 import { isImageDataUrl, processThumbnailUpload } from '../lib/imageUpload';
+import {
+  formatProjectContext,
+  MAX_COURSE_NAME_LENGTH,
+  parseProjectContext,
+  PROJECT_CONTEXT_OPTIONS,
+  type ProjectContextType,
+} from '../lib/projectContext';
 import { LIMITS } from '../lib/validation';
+import { ProjectContextTag } from './ProjectContextTag';
 
 const BUNDLED_IMAGE_PRESETS = [
   { label: 'Lab Desk Portrait', path: '/src/assets/images/hero_digital_lab_1798381154755.jpg' },
@@ -351,7 +359,11 @@ interface ProjectEditorProps {
 }
 
 export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectEditorProps) {
+  const initialContext = parseProjectContext(initial.context);
   const [form, setForm] = useState<ManagedProject>(initial);
+  const [contextType, setContextType] = useState<ProjectContextType>(initialContext.type);
+  const [courseName, setCourseName] = useState(initialContext.courseName);
+  const [customContext, setCustomContext] = useState(initialContext.customContext);
   const [stackText, setStackText] = useState(initial.stack.join(', '));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -444,15 +456,96 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
           />
         </div>
         <div>
-          <label htmlFor="proj-context" className={labelClass}>Context / Lab / Engine (optional)</label>
-          <input
+          <label htmlFor="proj-context" className={labelClass}>Context (optional)</label>
+          <select
             id="proj-context"
-            maxLength={LIMITS.project.context}
-            value={form.context}
-            onChange={(e) => setForm({ ...form, context: e.target.value })}
+            value={contextType}
+            onChange={(e) => {
+              const nextType = e.target.value as ProjectContextType;
+              setContextType(nextType);
+              const detail =
+                nextType === 'Course Work'
+                  ? courseName
+                  : nextType === 'Custom'
+                    ? customContext
+                    : '';
+              if (nextType !== 'Course Work') {
+                setCourseName('');
+              }
+              if (nextType !== 'Custom') {
+                setCustomContext('');
+              }
+              setForm((prev) => ({
+                ...prev,
+                context: formatProjectContext(nextType, detail),
+              }));
+            }}
             className={inputClass}
-          />
+          >
+            <option value="">Not specified</option>
+            {PROJECT_CONTEXT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
+        {contextType === 'Course Work' && (
+          <div className="md:col-span-2">
+            <label htmlFor="proj-course-name" className={labelClass}>
+              Course Work Name
+            </label>
+            <input
+              id="proj-course-name"
+              maxLength={MAX_COURSE_NAME_LENGTH}
+              value={courseName}
+              placeholder="e.g., Computer Graphics, Game Programming"
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setCourseName(nextName);
+                setForm((prev) => ({
+                  ...prev,
+                  context: formatProjectContext('Course Work', nextName),
+                }));
+              }}
+              className={inputClass}
+            />
+            {form.context && (
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-subtle">
+                <span>Tag preview:</span>
+                <ProjectContextTag context={form.context} />
+              </div>
+            )}
+          </div>
+        )}
+        {contextType === 'Custom' && (
+          <div className="md:col-span-2">
+            <label htmlFor="proj-custom-context" className={labelClass}>
+              Custom Context
+            </label>
+            <input
+              id="proj-custom-context"
+              maxLength={LIMITS.project.context}
+              value={customContext}
+              placeholder="e.g., Hackathon, Freelance, Client Project, Open Source"
+              onChange={(e) => {
+                const nextCustom = e.target.value;
+                setCustomContext(nextCustom);
+                setForm((prev) => ({
+                  ...prev,
+                  context: formatProjectContext('Custom', nextCustom),
+                }));
+              }}
+              className={inputClass}
+            />
+            {form.context && (
+              <div className="mt-2 flex items-center gap-2 text-[11px] text-ink-subtle">
+                <span>Tag preview:</span>
+                <ProjectContextTag context={form.context} />
+              </div>
+            )}
+          </div>
+        )}
         <div>
           <label htmlFor="proj-category" className={labelClass}>Category *</label>
           <select

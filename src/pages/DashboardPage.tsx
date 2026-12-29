@@ -26,6 +26,7 @@ import {
   ProjectEditorForm,
   PublicationEditorForm,
 } from '../components/DashboardForms';
+import { ProjectContextTag } from '../components/ProjectContextTag';
 import {
   usePortfolio,
   type ManagedCapability,
@@ -434,10 +435,10 @@ export function DashboardPage() {
                             <p className="font-display text-[15px] font-semibold text-ink truncate">
                               {project.title}
                             </p>
-                            <p className="text-[12px] text-ink-subtle tabular-nums truncate">
-                              {project.category} · {project.year}
-                              {project.context ? ` · ${project.context}` : ''}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
+                              <span>{project.category} · {project.year}</span>
+                              <ProjectContextTag context={project.context} compact />
+                            </div>
                           </div>
                         </div>
 

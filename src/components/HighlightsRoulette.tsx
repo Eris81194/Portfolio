@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { type ManagedProject } from '../context/PortfolioContext';
 import { EditorialImage } from './EditorialImage';
+import { ProjectContextTag } from './ProjectContextTag';
 
 interface HighlightsRouletteProps {
   projects: ManagedProject[];
@@ -167,16 +168,11 @@ function HighlightCardBody({
 
       <div className="p-4 flex-1 flex flex-col justify-between gap-2 text-left">
         <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-[11px] text-ink-subtle tabular-nums truncate">
-            <span>{project.category}</span>
-            <span aria-hidden="true">·</span>
-            <span>{project.year}</span>
-            {project.context && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">{project.context}</span>
-              </>
-            )}
+          <div className="flex items-center gap-1.5 text-[11px] text-ink-subtle tabular-nums min-w-0 overflow-hidden">
+            <span className="shrink-0">{project.category}</span>
+            <span aria-hidden="true" className="shrink-0">·</span>
+            <span className="shrink-0">{project.year}</span>
+            <ProjectContextTag context={project.context} compact className="min-w-0" />
           </div>
 
           <div className="flex items-start justify-between gap-2">

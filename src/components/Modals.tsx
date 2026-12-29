@@ -4,6 +4,8 @@ import { usePortfolio } from '../context/PortfolioContext';
 import { type ProjectItem, type PublicationItem } from '../data/portfolio';
 import { ComputeSpecimen } from './ComputeSpecimen';
 import { EditorialImage } from './EditorialImage';
+import { ProjectContextTag } from './ProjectContextTag';
+import { parseProjectContext } from '../lib/projectContext';
 
 interface ProjectModalProps {
   project: ProjectItem | null;
@@ -50,12 +52,11 @@ export function ProjectModal({
       >
         {/* Sticky modal bar */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 px-6 md:px-10 h-16 bg-surface/95 backdrop-blur-sm border-b border-hairline">
-          <div className="flex items-center gap-2 text-[13px] text-ink-subtle tabular-nums truncate">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-subtle tabular-nums min-w-0">
             <span>{project.category}</span>
             <span aria-hidden="true">·</span>
             <span>{project.year}</span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">{project.context}</span>
+            <ProjectContextTag context={project.context} />
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -127,7 +128,9 @@ export function ProjectModal({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-6 border-y border-hairline text-[13px]">
             <div className="space-y-1">
               <p className="text-ink-subtle">Context</p>
-              <p className="font-medium text-ink">{project.context}</p>
+              <p className="font-medium text-ink">
+                {parseProjectContext(project.context).tagLabel || '—'}
+              </p>
             </div>
             <div className="space-y-1">
               <p className="text-ink-subtle">Role</p>

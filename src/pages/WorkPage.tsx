@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ComputeSpecimen } from '../components/ComputeSpecimen';
 import { EditorialImage } from '../components/EditorialImage';
 import { OpticalRigViewer } from '../components/OpticalRigViewer';
+import { ProjectContextTag } from '../components/ProjectContextTag';
 import { type ManagedProject, usePortfolio } from '../context/PortfolioContext';
 
 type OtherCategoryFilter = 'All' | 'Shaders' | 'VR & Lab';
@@ -45,16 +46,11 @@ function ProjectCard({
       </div>
 
       <div className="pt-4 space-y-1.5">
-        <div className="flex items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
           <span>{project.category}</span>
           <span aria-hidden="true">·</span>
           <span>{project.year}</span>
-          {project.context && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{project.context}</span>
-            </>
-          )}
+          <ProjectContextTag context={project.context} />
         </div>
 
         <div className="flex items-start justify-between gap-4">
@@ -263,16 +259,11 @@ export function WorkPage() {
                       <div className="w-full grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-hairline bg-surface transition-colors duration-150 hover:border-hairline-strong">
                         <div className="lg:col-span-5 p-8 md:p-10 flex flex-col justify-between gap-8">
                           <div className="space-y-4">
-                            <div className="flex items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
+                            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
                               <span>{project.category}</span>
                               <span aria-hidden="true">·</span>
                               <span>{project.year}</span>
-                              {project.context && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span>{project.context}</span>
-                                </>
-                              )}
+                              <ProjectContextTag context={project.context} />
                             </div>
                             <h3 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink">
                               <Link
