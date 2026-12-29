@@ -10,9 +10,14 @@ import type {
   Model3DSourceType,
   SiteProfileData,
 } from '../context/PortfolioContext';
-import type { ProjectCategory, PublicationType } from '../data/portfolio';
+import type { PublicationType } from '../data/portfolio';
 import { resolveAssetUrl } from '../lib/assetUrl';
 import { isImageDataUrl, processThumbnailUpload } from '../lib/imageUpload';
+import {
+  categoryExists,
+  cleanCategoryLabel,
+  findCanonicalCategory,
+} from '../lib/projectCategories';
 import {
   formatProjectContext,
   MAX_COURSE_NAME_LENGTH,
@@ -21,6 +26,7 @@ import {
   type ProjectContextType,
 } from '../lib/projectContext';
 import { LIMITS } from '../lib/validation';
+import { CategoryCombobox } from './CategoryCombobox';
 import { ProjectContextTag } from './ProjectContextTag';
 
 const BUNDLED_IMAGE_PRESETS = [
@@ -355,11 +361,20 @@ export function ProfileEditorForm({ initial, onSave }: ProfileEditorProps) {
 interface ProjectEditorProps {
   initial: ManagedProject;
   isNew: boolean;
+  categories: string[];
+  onAddCategory: (name: string) => Promise<string>;
   onCancel: () => void;
   onSave: (project: ManagedProject, isNew: boolean) => Promise<void>;
 }
 
-export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectEditorProps) {
+export function ProjectEditorForm({
+  initial,
+  isNew,
+  categories,
+  onAddCategory,
+  onCancel,
+  onSave,
+}: ProjectEditorProps) {
   const initialContext = parseProjectContext(initial.context);
   const [form, setForm] = useState<ManagedProject>(initial);
   const [contextType, setContextType] = useState<ProjectContextType>(initialContext.type);
@@ -420,7 +435,24 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, LIMITS.project.stackMax);
-      await onSave({ ...form, stack: parsedStack }, isNew);
+
+      const cleanedCategory = cleanCategoryLabel(form.category);
+      if (!cleanedCategory) {
+        setError('Please select or enter a project category.');
+        setSaving(false);
+        return;
+      }
+
+      let resolvedCategory =
+        findCanonicalCategory(categories, cleanedCategory) ?? cleanedCategory;
+      if (!categoryExists(categories, cleanedCategory)) {
+        resolvedCategory = await onAddCategory(cleanedCategory);
+      }
+
+      await onSave(
+        { ...form, category: resolvedCategory || cleanedCategory, stack: parsedStack },
+        isNew
+      );
       onCancel();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save project.');
@@ -549,16 +581,15 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
         )}
         <div>
           <label htmlFor="proj-category" className={labelClass}>Category *</label>
-          <select
+          <CategoryCombobox
             id="proj-category"
+            required
             value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value as ProjectCategory })}
+            options={categories}
+            onChange={(nextCategory) => setForm({ ...form, category: nextCategory })}
+            onCreateCategory={onAddCategory}
             className={inputClass}
-          >
-            <option value="Unity">Unity</option>
-            <option value="Shaders">Shaders</option>
-            <option value="VR & Lab">VR &amp; Lab</option>
-          </select>
+          />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -639,16 +670,29 @@ export function ProjectEditorForm({ initial, isNew, onCancel, onSave }: ProjectE
             <option value="specimen">Compute Pipeline Specimen</option>
           </select>
         </div>
-        <div className="flex items-end pb-2">
-          <label className="inline-flex items-center gap-2 text-[13px] font-medium text-ink cursor-pointer">
-            <input
-              type="checkbox"
-              checked={Boolean(form.featured)}
-              onChange={(e) => setForm({ ...form, featured: e.target.checked })}
-              className="w-4 h-4 accent-[#1d4ed8]"
-            />
-            <span>Mark as Featured</span>
-          </label>
+        <div className="flex items-end pb-1.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(form.featured)}
+            onClick={() => setForm({ ...form, featured: !form.featured })}
+            className="inline-flex items-center gap-3 text-[13px] font-medium text-ink cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 rounded-lg py-1"
+          >
+            <span
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ${
+                form.featured
+                  ? 'bg-cobalt border-cobalt'
+                  : 'bg-surface-muted border-hairline-strong'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                  form.featured ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                }`}
+              />
+            </span>
+            <span>Show in Selected Highlights</span>
+          </button>
         </div>
         <div className="md:col-span-2 space-y-3">
           <div className="flex items-center justify-between gap-2">

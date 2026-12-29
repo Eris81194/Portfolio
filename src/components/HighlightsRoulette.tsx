@@ -336,11 +336,10 @@ function HighlightSlot({
 }
 
 export function HighlightsRoulette({ projects }: HighlightsRouletteProps) {
-  const orderedProjects = useMemo(() => {
-    const featured = projects.filter((p) => p.featured);
-    const others = projects.filter((p) => !p.featured);
-    return [...featured, ...others];
-  }, [projects]);
+  const orderedProjects = useMemo(
+    () => projects.filter((p) => Boolean(p.featured)),
+    [projects]
+  );
 
   const count = orderedProjects.length;
   const [activeIndex, setActiveIndex] = useState(0);

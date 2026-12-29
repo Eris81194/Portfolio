@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ComputeSpecimen } from '../components/ComputeSpecimen';
@@ -6,10 +6,11 @@ import { EditorialImage } from '../components/EditorialImage';
 import { OpticalRigViewer } from '../components/OpticalRigViewer';
 import { ProjectContextTag } from '../components/ProjectContextTag';
 import { type ManagedProject, usePortfolio } from '../context/PortfolioContext';
-
-type OtherCategoryFilter = 'All' | 'Shaders' | 'VR & Lab';
-
-const OTHER_FILTERS: OtherCategoryFilter[] = ['All', 'Shaders', 'VR & Lab'];
+import {
+  categorySectionDescription,
+  categorySectionId,
+  normalizeCategoryKey,
+} from '../lib/projectCategories';
 
 function ProjectCard({
   project,
@@ -71,17 +72,49 @@ function ProjectCard({
   );
 }
 
+interface CategorySectionGroup {
+  category: string;
+  sectionId: string;
+  description: string;
+  items: ManagedProject[];
+}
+
 export function WorkPage() {
-  const { projects, models3d } = usePortfolio();
-  const [otherFilter, setOtherFilter] = useState<OtherCategoryFilter>('All');
+  const { projects, projectCategories, models3d } = usePortfolio();
   const [activeModelId, setActiveModelId] = useState<string>('');
 
-  const unityProjects = projects.filter((p) => p.category === 'Unity');
-  const otherProjects = projects.filter((p) => p.category !== 'Unity');
-  const visibleOtherProjects =
-    otherFilter === 'All'
-      ? otherProjects
-      : otherProjects.filter((p) => p.category === otherFilter);
+  const categorySections = useMemo<CategorySectionGroup[]>(() => {
+    const buckets = new Map<string, { label: string; items: ManagedProject[] }>();
+
+    for (const cat of projectCategories) {
+      buckets.set(normalizeCategoryKey(cat), { label: cat, items: [] });
+    }
+
+    for (const project of projects) {
+      const key = normalizeCategoryKey(project.category || 'Uncategorized');
+      const existing = buckets.get(key);
+      if (existing) {
+        existing.items.push(project);
+      } else {
+        buckets.set(key, {
+          label: project.category || 'Uncategorized',
+          items: [project],
+        });
+      }
+    }
+
+    const groups: CategorySectionGroup[] = [];
+    for (const { label, items } of buckets.values()) {
+      if (items.length === 0) continue;
+      groups.push({
+        category: label,
+        sectionId: categorySectionId(label),
+        description: categorySectionDescription(label),
+        items,
+      });
+    }
+    return groups;
+  }, [projects, projectCategories]);
 
   const activeModel =
     models3d.find((m) => m.id === activeModelId) ?? models3d[0] ?? null;
@@ -96,9 +129,13 @@ export function WorkPage() {
     }
   };
 
+  // Alternate section surface colors so 3D Exhibition flows cleanly after the last category band
+  const exhibitionBgClass =
+    categorySections.length % 2 === 0 ? 'bg-surface' : 'bg-canvas';
+
   return (
     <div className="w-full">
-      {/* Page Header + safe in-page section jump links */}
+      {/* Page Header + dynamic section jump links */}
       <section className="mx-auto max-w-[1200px] px-6 md:px-10 pt-14 pb-10 md:pt-20 md:pb-12">
         <div className="space-y-6">
           <div className="space-y-3">
@@ -110,32 +147,25 @@ export function WorkPage() {
               Projects &amp; 3D Studies
             </h1>
             <p className="text-[16px] leading-[1.65] text-ink-muted max-w-[60ch]">
-              Organized across dedicated Unity builds, shader and VR lab experiments, and an
-              interactive 3D model exhibition below.
+              Organized into dedicated sections by category, followed by the interactive 3D model
+              exhibition below.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            {unityProjects.length > 0 && (
+            {categorySections.map((group) => (
               <button
+                key={group.sectionId}
                 type="button"
-                onClick={() => scrollToSection('unity-projects')}
+                onClick={() => scrollToSection(group.sectionId)}
                 className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt transition-colors cursor-pointer tabular-nums"
               >
-                <span>Unity Projects ({unityProjects.length})</span>
+                <span>
+                  {group.category} ({group.items.length})
+                </span>
                 <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-            )}
-            {otherProjects.length > 0 && (
-              <button
-                type="button"
-                onClick={() => scrollToSection('other-projects')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-[13px] font-medium text-ink bg-surface border border-hairline rounded-lg hover:border-cobalt hover:text-cobalt transition-colors cursor-pointer tabular-nums"
-              >
-                <span>Shaders, VR &amp; Lab ({otherProjects.length})</span>
-                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
+            ))}
             {activeModel && (
               <button
                 type="button"
@@ -150,184 +180,147 @@ export function WorkPage() {
         </div>
       </section>
 
-      {/* Section 1: Dedicated Unity Projects */}
-      {unityProjects.length > 0 && (
-        <section
-          id="unity-projects"
-          className="w-full py-16 md:py-24 bg-surface border-t border-hairline scroll-mt-16"
-        >
-          <div className="mx-auto max-w-[1200px] px-6 md:px-10">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-10 border-b border-hairline">
-              <div className="space-y-2">
-                <p className="text-[12px] font-medium text-cobalt tabular-nums">
-                  {unityProjects.length} {unityProjects.length === 1 ? 'Build' : 'Builds'}
-                </p>
-                <h2 className="font-display text-2xl md:text-[34px] font-semibold tracking-[-0.025em] text-ink leading-[1.12]">
-                  Unity Projects
-                </h2>
-                <p className="text-[14px] text-ink-muted max-w-[56ch]">
-                  Real-time environments, C# gameplay systems, and lighting pipelines built in Unity.
-                </p>
-              </div>
-            </div>
+      {/* One dedicated section per project category */}
+      {categorySections.map((group, sectionIdx) => {
+        const isSurface = sectionIdx % 2 === 0;
+        const surfaceOffset: 'surface' | 'canvas' = isSurface ? 'surface' : 'canvas';
+        const cardBg = isSurface ? 'bg-canvas' : 'bg-surface';
+        const items = group.items;
 
-            <div
-              className={`mt-10 grid gap-x-7 gap-y-12 ${
-                unityProjects.length === 1
-                  ? 'grid-cols-1 max-w-3xl'
-                  : unityProjects.length === 2
-                    ? 'grid-cols-1 md:grid-cols-2'
-                    : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
-              }`}
-            >
-              {unityProjects.map((project, index) => {
-                const isFlagship = unityProjects.length >= 3 && index === 0;
-                const isFeaturedHeight = unityProjects.length >= 2 && index < 2;
-                return (
-                  <article
-                    key={project.id}
-                    className={isFlagship ? 'md:col-span-2 lg:col-span-2' : 'col-span-1'}
+        return (
+          <section
+            key={group.sectionId}
+            id={group.sectionId}
+            className={`w-full py-16 md:py-24 border-t border-hairline scroll-mt-16 ${
+              isSurface ? 'bg-surface' : 'bg-canvas'
+            }`}
+          >
+            <div className="mx-auto max-w-[1200px] px-6 md:px-10">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-10 border-b border-hairline">
+                <div className="space-y-2">
+                  <p
+                    className={`text-[12px] font-medium tabular-nums ${
+                      sectionIdx === 0 ? 'text-cobalt' : 'text-ink-subtle'
+                    }`}
                   >
-                    <ProjectCard
-                      project={project}
-                      featured={isFeaturedHeight}
-                      surfaceOffset="surface"
-                    />
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Section 2: Shaders, VR & Lab */}
-      {otherProjects.length > 0 && (
-        <section
-          id="other-projects"
-          className="w-full py-16 md:py-24 bg-canvas border-t border-hairline scroll-mt-16"
-        >
-          <div className="mx-auto max-w-[1200px] px-6 md:px-10">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-10 border-b border-hairline">
-              <div className="space-y-2">
-                <p className="text-[12px] font-medium text-ink-subtle tabular-nums">
-                  {visibleOtherProjects.length} {visibleOtherProjects.length === 1 ? 'Study' : 'Studies'}
-                </p>
-                <h2 className="font-display text-2xl md:text-[32px] font-semibold tracking-[-0.025em] text-ink leading-[1.12]">
-                  Shaders, VR &amp; Lab
-                </h2>
-                <p className="text-[14px] text-ink-muted">
-                  Custom HLSL/compute graphics research and spatial prototyping experiments.
-                </p>
+                    {items.length} {items.length === 1 ? 'Project' : 'Projects'}
+                  </p>
+                  <h2 className="font-display text-2xl md:text-[34px] font-semibold tracking-[-0.025em] text-ink leading-[1.12]">
+                    {group.category}
+                  </h2>
+                  <p className="text-[14px] text-ink-muted max-w-[56ch]">
+                    {group.description}
+                  </p>
+                </div>
               </div>
 
               <div
-                role="tablist"
-                aria-label="Filter shader and VR lab projects"
-                className="inline-flex items-center gap-1 p-1 bg-surface border border-hairline rounded-lg self-start md:self-auto"
+                className={`mt-10 grid gap-x-7 gap-y-12 ${
+                  items.length === 1 && items[0].visualType !== 'specimen'
+                    ? 'grid-cols-1 max-w-3xl'
+                    : items.length === 2 && !items.some((i) => i.visualType === 'specimen')
+                      ? 'grid-cols-1 md:grid-cols-2'
+                      : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                }`}
               >
-                {OTHER_FILTERS.map((filter) => {
-                  const isActive = otherFilter === filter;
+                {items.map((project, index) => {
+                  if (project.visualType === 'specimen') {
+                    return (
+                      <article key={project.id} className="md:col-span-2 lg:col-span-3 pt-2">
+                        <div
+                          className={`w-full grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-hairline ${cardBg} transition-colors duration-150 hover:border-hairline-strong`}
+                        >
+                          <div className="lg:col-span-5 p-8 md:p-10 flex flex-col justify-between gap-8">
+                            <div className="space-y-4">
+                              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
+                                <span>{project.category}</span>
+                                <span aria-hidden="true">·</span>
+                                <span>{project.year}</span>
+                                <ProjectContextTag context={project.context} />
+                              </div>
+                              <h3 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink">
+                                <Link
+                                  to={`/work/${project.id}`}
+                                  className="hover:text-cobalt transition-colors"
+                                >
+                                  {project.title}
+                                </Link>
+                              </h3>
+                              <p className="text-[15px] leading-[1.65] text-ink-muted max-w-[44ch] line-clamp-3">
+                                {project.summary || project.overview}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-4 pt-5 border-t border-hairline">
+                              <div>
+                                {project.outcomeMetric && (
+                                  <p className="font-display text-lg font-semibold text-ink tabular-nums">
+                                    {project.outcomeMetric}
+                                  </p>
+                                )}
+                                {project.outcomeContext && (
+                                  <p className="text-[12px] text-ink-subtle">
+                                    {project.outcomeContext}
+                                  </p>
+                                )}
+                              </div>
+                              <Link
+                                to={`/work/${project.id}`}
+                                className="group inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:text-cobalt transition-colors whitespace-nowrap shrink-0"
+                              >
+                                <span>Open Page</span>
+                                <ArrowUpRight
+                                  className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                                  aria-hidden="true"
+                                />
+                              </Link>
+                            </div>
+                          </div>
+
+                          <div className="lg:col-span-7 min-h-[290px]">
+                            <ComputeSpecimen interactive />
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  }
+
+                  const nonSpecimenCount = items.filter((i) => i.visualType !== 'specimen').length;
+                  const isFlagship = nonSpecimenCount >= 3 && index === 0;
+                  const isFeaturedHeight = nonSpecimenCount >= 2 && index < 2;
+
                   return (
-                    <button
-                      key={filter}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setOtherFilter(filter)}
-                      className={`px-3.5 py-1.5 text-[13px] font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt ${
-                        isActive
-                          ? 'bg-canvas text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                          : 'text-ink-muted hover:text-ink'
-                      }`}
+                    <article
+                      key={project.id}
+                      className={isFlagship ? 'md:col-span-2 lg:col-span-2' : 'col-span-1'}
                     >
-                      {filter}
-                    </button>
+                      <ProjectCard
+                        project={project}
+                        featured={isFeaturedHeight}
+                        surfaceOffset={surfaceOffset}
+                      />
+                    </article>
                   );
                 })}
               </div>
             </div>
+          </section>
+        );
+      })}
 
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-12">
-              {visibleOtherProjects.map((project) => {
-                const isWideSpecimen =
-                  otherFilter === 'All' && project.visualType === 'specimen';
-
-                if (isWideSpecimen) {
-                  return (
-                    <article key={project.id} className="md:col-span-2 lg:col-span-3 pt-2">
-                      <div className="w-full grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden border border-hairline bg-surface transition-colors duration-150 hover:border-hairline-strong">
-                        <div className="lg:col-span-5 p-8 md:p-10 flex flex-col justify-between gap-8">
-                          <div className="space-y-4">
-                            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
-                              <span>{project.category}</span>
-                              <span aria-hidden="true">·</span>
-                              <span>{project.year}</span>
-                              <ProjectContextTag context={project.context} />
-                            </div>
-                            <h3 className="font-display text-2xl md:text-3xl font-semibold tracking-tight text-ink">
-                              <Link
-                                to={`/work/${project.id}`}
-                                className="hover:text-cobalt transition-colors"
-                              >
-                                {project.title}
-                              </Link>
-                            </h3>
-                            <p className="text-[15px] leading-[1.65] text-ink-muted max-w-[44ch] line-clamp-3">
-                              {project.summary || project.overview}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-4 pt-5 border-t border-hairline">
-                            <div>
-                              {project.outcomeMetric && (
-                                <p className="font-display text-lg font-semibold text-ink tabular-nums">
-                                  {project.outcomeMetric}
-                                </p>
-                              )}
-                              {project.outcomeContext && (
-                                <p className="text-[12px] text-ink-subtle">
-                                  {project.outcomeContext}
-                                </p>
-                              )}
-                            </div>
-                            <Link
-                              to={`/work/${project.id}`}
-                              className="group inline-flex items-center gap-1.5 text-sm font-medium text-ink hover:text-cobalt transition-colors whitespace-nowrap shrink-0"
-                            >
-                              <span>Open Page</span>
-                              <ArrowUpRight
-                                className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          </div>
-                        </div>
-
-                        <div className="lg:col-span-7 min-h-[290px]">
-                          <ComputeSpecimen interactive />
-                        </div>
-                      </div>
-                    </article>
-                  );
-                }
-
-                return (
-                  <article key={project.id} className="col-span-1">
-                    <ProjectCard project={project} surfaceOffset="canvas" />
-                  </article>
-                );
-              })}
-            </div>
+      {categorySections.length === 0 && (
+        <section className="w-full py-20 bg-surface border-t border-hairline">
+          <div className="mx-auto max-w-[1200px] px-6 md:px-10 text-center">
+            <p className="text-[15px] text-ink-subtle">No projects published yet.</p>
           </div>
         </section>
       )}
 
-      {/* Section 3: Interactive 3D Model Exhibition (bottom) */}
+      {/* Interactive 3D Model Exhibition */}
       {activeModel && (
         <section
           id="models-3d"
-          className="w-full py-16 md:py-24 bg-surface border-t border-hairline scroll-mt-16"
+          className={`w-full py-16 md:py-24 border-t border-hairline scroll-mt-16 ${exhibitionBgClass}`}
         >
           <div className="mx-auto max-w-[1200px] px-6 md:px-10 space-y-8">
             <div className="space-y-2">

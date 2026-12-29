@@ -51,7 +51,7 @@ service cloud.firestore {
           'aboutTitle', 'aboutImage', 'aboutImageAlt',
           'capabilitiesTitle', 'capabilitiesSubtitle',
           'experienceTitle', 'experienceSubtitle',
-          'certificatesTitle', 'certificatesSubtitle',
+          'certificatesTitle', 'certificatesSubtitle', 'projectCategories',
           'updatedAt'
         ])
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
@@ -75,6 +75,14 @@ service cloud.firestore {
         && (!('experienceSubtitle' in data) || (data.experienceSubtitle is string && data.experienceSubtitle.size() <= 260))
         && (!('certificatesTitle' in data) || (data.certificatesTitle is string && data.certificatesTitle.size() <= 80))
         && (!('certificatesSubtitle' in data) || (data.certificatesSubtitle is string && data.certificatesSubtitle.size() <= 260))
+        && (!('projectCategories' in data) || (
+          data.projectCategories is list && data.projectCategories.size() <= 40
+          && (data.projectCategories.size() == 0 || (
+            data.projectCategories[0] is string
+            && data.projectCategories[0].size() >= 1
+            && data.projectCategories[0].size() <= 60
+          ))
+        ))
         && data.proofMetrics is list && data.proofMetrics.size() <= 6
         && (data.proofMetrics.size() == 0 || (
           data.proofMetrics[0] is map
@@ -107,7 +115,7 @@ service cloud.firestore {
         ])
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.context is string && data.context.size() <= 140
-        && data.category in ['Unity', 'Shaders', 'VR & Lab']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
         && data.year is string && data.year.size() >= 4 && data.year.size() <= 12
         && data.timeline is string && data.timeline.size() <= 60
         && data.role is string && data.role.size() <= 120
@@ -277,7 +285,7 @@ service cloud.firestore {
           'aboutTitle', 'aboutImage', 'aboutImageAlt',
           'capabilitiesTitle', 'capabilitiesSubtitle',
           'experienceTitle', 'experienceSubtitle',
-          'certificatesTitle', 'certificatesSubtitle',
+          'certificatesTitle', 'certificatesSubtitle', 'projectCategories',
           'updatedAt'
         ])
         && isAdmin();

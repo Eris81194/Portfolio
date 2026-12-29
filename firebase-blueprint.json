@@ -25,6 +25,7 @@
         "experienceSubtitle": { "type": "string", "maxLength": 260 },
         "certificatesTitle": { "type": "string", "maxLength": 80 },
         "certificatesSubtitle": { "type": "string", "maxLength": 260 },
+        "projectCategories": { "type": "array", "description": "Up to 40 custom project category names (each 1..60 chars)" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -44,12 +45,12 @@
     },
     "Project": {
       "title": "Project",
-      "description": "Digital work project entry (Unity, Shaders, VR & Lab).",
+      "description": "Digital work project entry across Unity, Lab, 3D Models, Shaders, and custom categories.",
       "type": "object",
       "properties": {
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "context": { "type": "string", "maxLength": 140 },
-        "category": { "type": "string", "enum": ["Unity", "Shaders", "VR & Lab"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
         "year": { "type": "string", "minLength": 4, "maxLength": 12 },
         "timeline": { "type": "string", "maxLength": 60 },
         "role": { "type": "string", "maxLength": 120 },

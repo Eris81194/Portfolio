@@ -64,6 +64,7 @@ const ABOUT_SUBTABS: Array<{ id: AboutSubTab; label: string }> = [
 export function DashboardPage() {
   const {
     profile,
+    projectCategories,
     projects,
     models3d,
     publications,
@@ -79,7 +80,9 @@ export function DashboardPage() {
     signOut,
     seedStarterContent,
     saveProfile,
+    addProjectCategory,
     upsertProject,
+    toggleProjectFeatured,
     deleteProject,
     upsertModel3D,
     deleteModel3D,
@@ -122,6 +125,8 @@ export function DashboardPage() {
   const [editingCap, setEditingCap] = useState<{ item: ManagedCapability; isNew: boolean } | null>(null);
   const [editingExp, setEditingExp] = useState<{ item: ManagedExperience; isNew: boolean } | null>(null);
   const [inboxFilter, setInboxFilter] = useState<'all' | 'new' | 'read' | 'archived'>('all');
+  const [highlightError, setHighlightError] = useState('');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authReady && isAdmin && activeTab === 'inbox') {
@@ -431,6 +436,8 @@ export function DashboardPage() {
                 <ProjectEditorForm
                   initial={editingProject.item}
                   isNew={editingProject.isNew}
+                  categories={projectCategories}
+                  onAddCategory={addProjectCategory}
                   onCancel={() => setEditingProject(null)}
                   onSave={upsertProject}
                 />
@@ -462,62 +469,124 @@ export function DashboardPage() {
                     </button>
                   </div>
 
+                  {highlightError && (
+                    <p role="alert" className="text-[13px] font-medium text-[#b91c1c]">
+                      {highlightError}
+                    </p>
+                  )}
+
                   <div className="divide-y divide-hairline border-t border-b border-hairline">
-                    {filteredProjects.map((project) => (
-                      <div
-                        key={project.id}
-                        className="py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <div className="w-16 aspect-[16/10] shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-muted flex items-center justify-center">
-                            {project.imageSrc ? (
-                              <img
-                                src={resolveAssetUrl(project.imageSrc)}
-                                alt={project.imageAlt || project.title}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <ImageIcon className="w-4 h-4 text-ink-subtle" aria-hidden="true" />
-                            )}
+                    {filteredProjects.map((project) => {
+                      const isHighlighted = Boolean(project.featured);
+                      const isBusy = togglingId === project.id;
+                      return (
+                        <div
+                          key={project.id}
+                          className="py-3.5 flex items-center justify-between gap-4 hover:bg-canvas/60 px-2 -mx-2 rounded-lg transition-colors"
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div className="w-16 aspect-[16/10] shrink-0 overflow-hidden rounded-md border border-hairline bg-surface-muted flex items-center justify-center">
+                              {project.imageSrc ? (
+                                <img
+                                  src={resolveAssetUrl(project.imageSrc)}
+                                  alt={project.imageAlt || project.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="w-4 h-4 text-ink-subtle" aria-hidden="true" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-display text-[15px] font-semibold text-ink truncate">
+                                {project.title}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
+                                <span>{project.category} · {project.year}</span>
+                                <ProjectContextTag context={project.context} compact />
+                              </div>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="font-display text-[15px] font-semibold text-ink truncate">
-                              {project.title}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-subtle tabular-nums">
-                              <span>{project.category} · {project.year}</span>
-                              <ProjectContextTag context={project.context} compact />
+
+                          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isHighlighted}
+                              aria-label={`Show ${project.title} in Selected Highlights`}
+                              title={
+                                isHighlighted
+                                  ? 'Shown in Selected Highlights (click to remove)'
+                                  : 'Hidden from Selected Highlights (click to show)'
+                              }
+                              disabled={isBusy}
+                              onClick={async () => {
+                                setHighlightError('');
+                                setTogglingId(project.id);
+                                try {
+                                  await toggleProjectFeatured(project.id, !isHighlighted);
+                                } catch (err) {
+                                  setHighlightError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Could not update highlight status. Make sure the database is initialized.'
+                                  );
+                                } finally {
+                                  setTogglingId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cobalt focus-visible:ring-offset-2 rounded-full"
+                            >
+                              <span
+                                className={`hidden sm:inline text-[11px] font-medium whitespace-nowrap transition-colors ${
+                                  isHighlighted ? 'text-cobalt' : 'text-ink-subtle'
+                                }`}
+                              >
+                                Highlight
+                              </span>
+                              <span
+                                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-200 ${
+                                  isHighlighted
+                                    ? 'bg-cobalt border-cobalt'
+                                    : 'bg-surface-muted border-hairline-strong'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                                    isHighlighted ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                                  }`}
+                                />
+                              </span>
+                            </button>
+
+                            <div className="flex items-center gap-1">
+                              <Link
+                                to={`/work/${project.id}`}
+                                aria-label={`View ${project.title}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-muted transition-colors"
+                              >
+                                <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => setEditingProject({ item: project, isNew: false })}
+                                aria-label={`Edit ${project.title}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-4 h-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteProject(project.id)}
+                                aria-label={`Delete ${project.title}`}
+                                className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                              </button>
                             </div>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <Link
-                            to={`/work/${project.id}`}
-                            aria-label={`View ${project.title}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-ink hover:bg-surface-muted transition-colors"
-                          >
-                            <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => setEditingProject({ item: project, isNew: false })}
-                            aria-label={`Edit ${project.title}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-cobalt hover:bg-cobalt/10 transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteProject(project.id)}
-                            aria-label={`Delete ${project.title}`}
-                            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-subtle hover:text-[#b91c1c] hover:bg-[#fef2f2] transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {filteredProjects.length === 0 && (
                       <p className="py-10 text-center text-[14px] text-ink-subtle">
                         No projects match your search.

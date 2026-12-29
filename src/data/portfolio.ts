@@ -1,4 +1,4 @@
-export type ProjectCategory = 'Unity' | 'Shaders' | 'VR & Lab';
+export type ProjectCategory = string;
 
 export interface ProjectItem {
   id: string;

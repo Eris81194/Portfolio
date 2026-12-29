@@ -23,10 +23,12 @@ export const LIMITS = {
     aboutImageAlt: 300,
     sectionTitle: 80,
     sectionSubtitle: 260,
+    projectCategoriesMax: 40,
   },
   project: {
     title: 120,
     context: 140,
+    category: 60,
     year: 12,
     timeline: 60,
     role: 120,

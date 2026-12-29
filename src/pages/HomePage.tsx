@@ -14,8 +14,9 @@ const MARQUEE_PHRASES = [
 ];
 
 export function HomePage() {
-  const { profile, projects, publications } = usePortfolio();
+  const { profile, projects, publications, isAdmin } = usePortfolio();
   const featuredPubs = publications.slice(0, 2);
+  const highlightedProjects = projects.filter((p) => Boolean(p.featured));
 
   return (
     <div>
@@ -129,7 +130,31 @@ export function HomePage() {
           </div>
 
           <div className="mt-8">
-            <HighlightsRoulette projects={projects} />
+            {highlightedProjects.length > 0 ? (
+              <HighlightsRoulette projects={projects} />
+            ) : (
+              <div className="rounded-2xl border border-dashed border-hairline-strong bg-surface/60 px-6 py-12 text-center space-y-3">
+                <p className="text-[14px] text-ink-muted">
+                  No projects are currently selected for highlights.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] font-medium">
+                  <Link
+                    to="/work"
+                    className="text-cobalt hover:text-cobalt-hover transition-colors"
+                  >
+                    Browse All Projects
+                  </Link>
+                  {isAdmin && (
+                    <Link
+                      to="/dashboard?tab=projects"
+                      className="text-ink-subtle hover:text-ink transition-colors"
+                    >
+                      Toggle in Dashboard
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>

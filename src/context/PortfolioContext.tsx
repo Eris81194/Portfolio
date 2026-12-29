@@ -41,6 +41,11 @@ import {
   googleProvider,
   handleFirestoreError,
 } from '../lib/firebase';
+import {
+  cleanCategoryLabel,
+  categoryExists,
+  mergeProjectCategories,
+} from '../lib/projectCategories';
 import { LIMITS, clip, normalizeProjectImageSrc, slugifyId } from '../lib/validation';
 
 export interface SiteProfileData {
@@ -64,6 +69,7 @@ export interface SiteProfileData {
   experienceSubtitle: string;
   certificatesTitle: string;
   certificatesSubtitle: string;
+  projectCategories: string[];
 }
 
 export interface ManagedProject extends ProjectItem {
@@ -153,6 +159,7 @@ const DEFAULT_PROFILE_DATA: SiteProfileData = {
   certificatesTitle: 'Certificates',
   certificatesSubtitle:
     'Certifications, technical coursework credentials, and lab training records.',
+  projectCategories: [],
 };
 
 const INITIAL_PROJECTS: ManagedProject[] = DEFAULT_PROJECTS.map((p, idx) => ({
@@ -197,6 +204,7 @@ const INITIAL_MODELS_3D: ManagedModel3D[] = [
 
 interface PortfolioContextValue {
   profile: SiteProfileData;
+  projectCategories: string[];
   projects: ManagedProject[];
   models3d: ManagedModel3D[];
   publications: ManagedPublication[];
@@ -215,7 +223,9 @@ interface PortfolioContextValue {
   loadInquiries: () => Promise<void>;
   seedStarterContent: () => Promise<void>;
   saveProfile: (next: SiteProfileData) => Promise<void>;
+  addProjectCategory: (name: string) => Promise<string>;
   upsertProject: (project: ManagedProject, isNew: boolean) => Promise<void>;
+  toggleProjectFeatured: (id: string, featured: boolean) => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
   upsertModel3D: (model: ManagedModel3D, isNew: boolean) => Promise<void>;
   deleteModel3D: (id: string) => Promise<void>;
@@ -343,6 +353,12 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
             typeof d.certificatesSubtitle === 'string'
               ? d.certificatesSubtitle
               : DEFAULT_PROFILE_DATA.certificatesSubtitle,
+          projectCategories: Array.isArray(d.projectCategories)
+            ? d.projectCategories
+                .map((item) => cleanCategoryLabel(String(item ?? '')))
+                .filter(Boolean)
+                .slice(0, LIMITS.profile.projectCategoriesMax)
+            : [],
         });
       }
 
@@ -683,6 +699,10 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       experienceSubtitle: clip(next.experienceSubtitle, LIMITS.profile.sectionSubtitle),
       certificatesTitle: clip(next.certificatesTitle, LIMITS.profile.sectionTitle),
       certificatesSubtitle: clip(next.certificatesSubtitle, LIMITS.profile.sectionSubtitle),
+      projectCategories: (Array.isArray(next.projectCategories) ? next.projectCategories : [])
+        .map((c) => cleanCategoryLabel(c))
+        .filter(Boolean)
+        .slice(0, LIMITS.profile.projectCategoriesMax),
     };
 
     try {
@@ -697,6 +717,33 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const projectCategories = useMemo(
+    () => mergeProjectCategories(profile.projectCategories, projects),
+    [profile.projectCategories, projects]
+  );
+
+  const addProjectCategory = useCallback(
+    async (rawName: string): Promise<string> => {
+      const cleaned = cleanCategoryLabel(rawName);
+      if (!cleaned) return '';
+      const currentAll = mergeProjectCategories(profile.projectCategories, projects);
+      if (categoryExists(currentAll, cleaned)) {
+        const existing = currentAll.find(
+          (c) => c.toLowerCase() === cleaned.toLowerCase()
+        );
+        return existing ?? cleaned;
+      }
+
+      const nextSaved = [...profile.projectCategories, cleaned].slice(
+        0,
+        LIMITS.profile.projectCategoriesMax
+      );
+      await saveProfile({ ...profile, projectCategories: nextSaved });
+      return cleaned;
+    },
+    [profile, projects, saveProfile]
+  );
+
   const upsertProject = useCallback(async (project: ManagedProject, isNew: boolean) => {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error('Please sign in first.');
@@ -706,7 +753,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     const editableFields = {
       title: clip(project.title, LIMITS.project.title),
       context: clip(project.context, LIMITS.project.context),
-      category: project.category,
+      category: clip(cleanCategoryLabel(project.category) || 'Unity', LIMITS.project.category),
       year: clip(project.year, LIMITS.project.year),
       timeline: clip(project.timeline, LIMITS.project.timeline),
       role: clip(project.role, LIMITS.project.role),
@@ -756,6 +803,32 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       handleFirestoreError(error, isNew ? OperationType.CREATE : OperationType.UPDATE, `projects/${safeId}`);
     }
   }, []);
+
+  const toggleProjectFeatured = useCallback(async (id: string, featured: boolean) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Please sign in first.');
+
+    const target = projects.find((p) => p.id === id);
+    if (!target) return;
+
+    // Optimistic update for responsive switch feel
+    setProjects((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, featured } : item))
+    );
+
+    try {
+      await updateDoc(doc(db, 'projects', id), {
+        featured,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      // Revert optimistic state on failure
+      setProjects((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, featured: !featured } : item))
+      );
+      handleFirestoreError(error, OperationType.UPDATE, `projects/${id}`);
+    }
+  }, [projects]);
 
   const deleteProject = useCallback(async (id: string) => {
     try {
@@ -1090,6 +1163,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PortfolioContextValue>(
     () => ({
       profile,
+      projectCategories,
       projects,
       models3d,
       publications,
@@ -1108,7 +1182,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       loadInquiries,
       seedStarterContent,
       saveProfile,
+      addProjectCategory,
       upsertProject,
+      toggleProjectFeatured,
       deleteProject,
       upsertModel3D,
       deleteModel3D,
@@ -1126,6 +1202,7 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
     }),
     [
       profile,
+      projectCategories,
       projects,
       models3d,
       publications,
@@ -1144,7 +1221,9 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       loadInquiries,
       seedStarterContent,
       saveProfile,
+      addProjectCategory,
       upsertProject,
+      toggleProjectFeatured,
       deleteProject,
       upsertModel3D,
       deleteModel3D,
